@@ -19,7 +19,7 @@
       "binding": "DB",
       "database_name": "cosignly",
       // Not a secret: it only names the database inside the Cloudflare account.
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "acd30e7e-088f-4cc1-83fa-34449d5b8106",
       "migrations_dir": "migrations",
     },
   ],
