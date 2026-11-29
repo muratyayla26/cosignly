@@ -15,6 +15,7 @@ import { StrKey } from "@stellar/stellar-sdk/base";
 import { nowSeconds, type Session } from "./auth";
 import { ApiError, readJsonObject, requireString, type ErrorCode } from "./http";
 import { log, short } from "./log";
+import { notifySigners } from "./push";
 import { signedBy } from "./signatures";
 import { horizonFor, readAccount, requireVaultSigner } from "./vaults";
 
@@ -26,7 +27,7 @@ import { horizonFor, readAccount, requireVaultSigner } from "./vaults";
  * is the vault's next one. One open proposal per vault (v1).
  */
 
-interface ProposalRow {
+export interface ProposalRow {
   tx_hash: string;
   vault_id: string;
   proposer: string;
@@ -37,6 +38,8 @@ interface ProposalRow {
   expires_at: number;
   created_at: number;
   updated_at: number;
+  error: string | null;
+  checked_at: number | null;
 }
 
 interface ProposalSummary {
@@ -69,6 +72,7 @@ export function toApiProposal(row: ProposalRow): ApiProposal {
     expiresAt: row.expires_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    ...(row.error ? { error: row.error } : {}),
   };
 }
 
@@ -76,7 +80,7 @@ function toApiProposalDetail(row: ProposalRow): ApiProposalDetail {
   return { ...toApiProposal(row), xdr: row.xdr };
 }
 
-async function findByHash(env: Env, hash: string): Promise<ProposalRow | null> {
+export async function findByHash(env: Env, hash: string): Promise<ProposalRow | null> {
   return env.DB.prepare("SELECT * FROM proposals WHERE tx_hash = ?")
     .bind(hash)
     .first<ProposalRow>();
@@ -114,6 +118,7 @@ export async function createProposal(
   request: Request,
   env: Env,
   session: Session,
+  ctx: Pick<ExecutionContext, "waitUntil">,
   horizon: HorizonClient = horizonFor(env),
 ): Promise<{ status: 200 | 201; proposal: ApiProposal }> {
   const xdr = requireString(await readJsonObject(request), "xdr");
@@ -242,9 +247,28 @@ export async function createProposal(
     vault: short(vault.accountId),
     proposer: short(session.signer),
   });
+  ctx.waitUntil(notifyApprovalNeeded(env, xdr, tx.hash, tx.title, vault.signers));
   const created = await findByHash(env, tx.hash);
   if (created === null) throw new Error("Proposal insert returned no row.");
   return { status: 201, proposal: toApiProposal(created) };
+}
+
+/** "Approval needed" to every vault signer whose signature isn't on the envelope yet. */
+async function notifyApprovalNeeded(
+  env: Env,
+  xdr: string,
+  hash: string,
+  title: string,
+  signers: readonly { key: string; weight: number }[],
+): Promise<void> {
+  const network = getNetworkConfig(env.STELLAR_NETWORK);
+  const keys = signers.filter((s) => s.weight > 0).map((s) => s.key);
+  const signed = new Set(await signedBy(xdr, network, keys));
+  await notifySigners(
+    env,
+    keys.filter((key) => !signed.has(key)),
+    { kind: "approval_needed", title: "Approval needed", body: title, hash },
+  );
 }
 
 /** `GET /vaults/:id/proposals` — newest first, for the vault's signers. */

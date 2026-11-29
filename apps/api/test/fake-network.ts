@@ -1,28 +1,94 @@
-import { TESTNET, type HorizonAccount } from "@cosignly/shared";
+import {
+  REFRACTOR_API_URL,
+  TESTNET,
+  type HorizonAccount,
+  type RefractorTx,
+} from "@cosignly/shared";
 import { Keypair } from "@stellar/stellar-sdk/base";
 import { afterEach, beforeEach, vi } from "vitest";
 
 /**
- * A stand-in for Horizon testnet. The Worker runs in the same isolate as the
- * tests, so stubbing the global fetch intercepts its Horizon calls.
+ * Stand-ins for Horizon testnet, Refractor and the Expo Push Service. The Worker
+ * runs in the same isolate as the tests, so stubbing the global fetch intercepts
+ * its outbound calls.
  */
-export interface FakeHorizon {
+export interface ExpoMessage {
+  to: string;
+  title: string;
+  body: string;
+  data: { kind: string; hash: string; url: string };
+}
+
+export type ExpoTicket =
+  { status: "ok"; id: string } | { status: "error"; details: { error: string } };
+export type ExpoReceipt = { status: "ok" } | { status: "error"; details: { error: string } };
+
+export interface FakeNetwork {
   accounts: Map<string, HorizonAccount>;
   /** Transactions in a ledger, by hash. */
   ledger: Map<string, { successful: boolean }>;
   /** When true, every Horizon request fails like a network error. */
   down: boolean;
+  /** Refractor records by hash (only the fields the Worker reads matter). */
+  refractor: Map<string, Pick<RefractorTx, "status"> & Partial<RefractorTx>>;
+  /** Every push message sent to Expo. */
+  pushes: ExpoMessage[];
+  /** Ticket Expo returns for a message (default: ok with a random id). */
+  ticketFor: (message: ExpoMessage) => ExpoTicket;
+  /** Receipts Expo has, by ticket id. */
+  receipts: Map<string, ExpoReceipt>;
 }
 
-export function useFakeHorizon(): FakeHorizon {
-  const fake: FakeHorizon = { accounts: new Map(), ledger: new Map(), down: false };
+export function useFakeNetwork(): FakeNetwork {
+  const fake: FakeNetwork = {
+    accounts: new Map(),
+    ledger: new Map(),
+    down: false,
+    refractor: new Map(),
+    pushes: [],
+    ticketFor: () => ({ status: "ok", id: crypto.randomUUID() }),
+    receipts: new Map(),
+  };
 
   beforeEach(() => {
     fake.accounts.clear();
     fake.ledger.clear();
     fake.down = false;
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    fake.refractor.clear();
+    fake.pushes.length = 0;
+    fake.ticketFor = () => ({ status: "ok", id: crypto.randomUUID() });
+    fake.receipts.clear();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
+      const body = typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
+
+      if (url.href === "https://exp.host/--/api/v2/push/send") {
+        const messages = body as ExpoMessage[];
+        fake.pushes.push(...messages);
+        return Response.json({ data: messages.map((m) => fake.ticketFor(m)) });
+      }
+      if (url.href === "https://exp.host/--/api/v2/push/getReceipts") {
+        const { ids } = body as { ids: string[] };
+        const data = Object.fromEntries(
+          ids.flatMap((id) => (fake.receipts.has(id) ? [[id, fake.receipts.get(id)]] : [])),
+        );
+        return Response.json({ data });
+      }
+      if (url.origin === REFRACTOR_API_URL) {
+        const hash = url.pathname.replace(/^\/tx\//, "");
+        const record = fake.refractor.get(hash);
+        if (!record) return Response.json({ error: "Not found", status: 404 }, { status: 404 });
+        return Response.json({
+          hash,
+          network: "testnet",
+          xdr: "",
+          signatures: [],
+          submit: true,
+          minTime: 0,
+          maxTime: null,
+          ...record,
+        });
+      }
       if (url.origin !== TESTNET.horizonUrl) throw new Error(`Unexpected fetch: ${url.href}`);
       if (fake.down) throw new TypeError("Network connection lost.");
 

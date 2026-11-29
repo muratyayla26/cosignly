@@ -11,15 +11,22 @@ import {
 } from "./auth";
 import { registerDevice, unregisterDevice } from "./devices";
 import { ApiError, errorResponse, json } from "./http";
-import { log } from "./log";
+import { log, short } from "./log";
 import { createProposal, getProposal, listVaultProposals } from "./proposals";
+import { checkReceipts } from "./push";
+import { syncDeps, syncOpenProposals, syncProposal, watchProposal } from "./sync";
 
 /**
  * Cosignly API. Stores metadata only (public keys, sessions, push tokens and the
  * proposal index). It never receives secret keys or holds funds.
  */
 
-type Handler = (request: Request, env: Env, params: string[]) => Promise<Response>;
+type Handler = (
+  request: Request,
+  env: Env,
+  params: string[],
+  ctx: ExecutionContext,
+) => Promise<Response>;
 
 interface Route {
   path: RegExp;
@@ -28,12 +35,18 @@ interface Route {
 
 /** Handler that requires a session and applies the per-signer rate limit. */
 function signedIn(
-  handler: (request: Request, env: Env, session: Session, params: string[]) => Promise<Response>,
+  handler: (
+    request: Request,
+    env: Env,
+    session: Session,
+    params: string[],
+    ctx: ExecutionContext,
+  ) => Promise<Response>,
 ): Handler {
-  return async (request, env, params) => {
+  return async (request, env, params, ctx) => {
     const session = await requireSession(request, env);
     await limitBySigner(session.signer, env);
-    return handler(request, env, session, params);
+    return handler(request, env, session, params, ctx);
   };
 }
 
@@ -86,8 +99,8 @@ const routes: Route[] = [
   {
     path: /^\/proposals$/,
     methods: {
-      POST: signedIn(async (request, env, session) => {
-        const { status, proposal } = await createProposal(request, env, session);
+      POST: signedIn(async (request, env, session, _params, ctx) => {
+        const { status, proposal } = await createProposal(request, env, session, ctx);
         return json({ proposal }, status);
       }),
     },
@@ -99,6 +112,25 @@ const routes: Route[] = [
         json({ proposal: await getProposal(env, session, hash) }),
       ),
     },
+  },
+  {
+    // The app calls this right after it approves, so the index (and "Payment sent") doesn't wait for the cron.
+    path: /^\/proposals\/([^/]+)\/sync$/,
+    methods: {
+      POST: signedIn(async (_request, env, session, [hash = ""], ctx) => {
+        await getProposal(env, session, hash); // 404 unless the caller signs this vault
+        const status = await syncProposal(env, hash, syncDeps(env));
+        if (status === "submitted") ctx.waitUntil(watchProposal(env, hash));
+        return json({ proposal: await getProposal(env, session, hash) });
+      }),
+    },
+  },
+  {
+    // Refractor POSTs `{ tx, hash, network }` once a transaction has enough signatures, before
+    // submitting it, and marks the transaction failed unless it gets a 200. So this always
+    // answers 200, trusts nothing in the body except the hash, and syncs in the background.
+    path: /^\/refractor\/callback$/,
+    methods: { POST: refractorCallback },
   },
   {
     path: /^\/vaults\/([^/]+)\/proposals$/,
@@ -132,6 +164,30 @@ async function health(_request: Request, env: Env): Promise<Response> {
   );
 }
 
+async function refractorCallback(
+  request: Request,
+  env: Env,
+  _params: string[],
+  ctx: ExecutionContext,
+): Promise<Response> {
+  try {
+    const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+    const { success } = await env.AUTH_LIMITER.limit({ key: `ip:${ip}` });
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const hash = typeof body?.hash === "string" ? body.hash.toLowerCase() : "";
+    if (success && /^[0-9a-f]{64}$/.test(hash)) {
+      // Field names only: the payload shape isn't documented by Refractor.
+      log("refractor.callback", { hash: short(hash), fields: Object.keys(body ?? {}) });
+      ctx.waitUntil(watchProposal(env, hash));
+    } else {
+      log("refractor.callback_ignored", { limited: !success });
+    }
+  } catch (error) {
+    log("refractor.callback_error", { message: String(error) });
+  }
+  return json({ ok: true });
+}
+
 /**
  * Approximate, per-location limits (Workers Rate Limiting binding). They stop
  * floods and scripted guessing; they are not an exact quota.
@@ -150,7 +206,7 @@ function limitBySigner(signer: string, env: Env): Promise<void> {
   return limit(env.API_LIMITER, `signer:${signer}`);
 }
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const { pathname } = new URL(request.url);
   for (const { path, methods } of routes) {
     const match = path.exec(pathname);
@@ -159,17 +215,17 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (handler === undefined) {
       throw new ApiError(405, "method_not_allowed", "Method not allowed.");
     }
-    return handler(request, env, match.slice(1).map(decodeURIComponent));
+    return handler(request, env, match.slice(1).map(decodeURIComponent), ctx);
   }
   throw new ApiError(404, "not_found", "Not found.");
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const started = Date.now();
     let response: Response;
     try {
-      response = await route(request, env);
+      response = await route(request, env, ctx);
     } catch (error) {
       if (error instanceof ApiError) {
         response = errorResponse(error);
@@ -188,7 +244,17 @@ export default {
   },
 
   async scheduled(controller, env): Promise<void> {
-    const removed = await deleteExpiredAuth(env, Math.floor(controller.scheduledTime / 1000));
-    log("cron.housekeeping", { cron: controller.cron, removed });
+    const now = Math.floor(controller.scheduledTime / 1000);
+    const [sync, removed, receipts] = await Promise.allSettled([
+      syncOpenProposals(env),
+      deleteExpiredAuth(env, now),
+      checkReceipts(env, now),
+    ]);
+    log("cron.run", {
+      cron: controller.cron,
+      sync: sync.status === "fulfilled" ? sync.value : String(sync.reason),
+      authRemoved: removed.status === "fulfilled" ? removed.value : String(removed.reason),
+      receipts: receipts.status === "fulfilled" ? "ok" : String(receipts.reason),
+    });
   },
 } satisfies ExportedHandler<Env>;
