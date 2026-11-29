@@ -39,6 +39,7 @@ npx wrangler d1 create cosignly                      # once; put the printed dat
 npx wrangler d1 migrations apply cosignly --remote   # every new migration
 npx wrangler deploy
 npx wrangler tail                                    # live logs (JSON lines)
+node scripts/smoke-auth.mjs <API URL>                # sign-in smoke test with a throwaway key
 ```
 
 Secrets are set with `npx wrangler secret put <NAME>` and never stored in files. W3.1 uses none.
