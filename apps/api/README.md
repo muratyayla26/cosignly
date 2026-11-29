@@ -15,10 +15,17 @@ Public URL: https://cosignly-api.murat-yayla-26.workers.dev/health
 | `POST` | `/auth/session` | — | `{ signer, nonce, signature }` → `{ token, signer, expiresAt }` (30 days) |
 | `DELETE` | `/auth/session` | Bearer | Signs out the current session |
 | `GET` | `/me` | Bearer | `{ signer, expiresAt }` for the current session |
+| `PUT` | `/devices` | Bearer | `{ pushToken, platform }` registers this phone's Expo push token |
+| `DELETE` | `/devices` | Bearer | `{ pushToken }` removes it (only the caller's own) |
+| `POST` | `/proposals` | Bearer | `{ xdr }` signed by the caller → `{ proposal }` (201 new, 200 already indexed) |
+| `GET` | `/vaults/:id/proposals` | Bearer | `{ proposals }`, newest first (vault signers only) |
+| `GET` | `/proposals/:hash` | Bearer | `{ proposal }` with `xdr` (vault signers only) |
+
+Request and response types are in `packages/shared/src/api/types.ts`. What `POST /proposals` checks, and the `error.reason` codes for refusals, are in [ADR 0005](../../docs/decisions/0005-proposal-index-checks.md).
 
 `signature` is the base64 Ed25519 signature of `authChallengeMessage({ signer, nonce, network })` from `@cosignly/shared`, made with the signer key. See [ADR 0004](../../docs/decisions/0004-api-sign-in-with-webcrypto-ed25519.md).
 
-Errors are JSON: `{ "error": { "code": "unauthorized", "message": "…" } }`. Status codes: 400, 401, 404, 405, 413, 429 (with `retry-after`) and 500.
+Errors are JSON: `{ "error": { "code": "conflict", "message": "…", "reason": "proposal_open", "hash": "…" } }`. `reason` and the extra fields appear only where useful. Status codes: 400, 401, 403, 404, 405, 409, 413, 429 (with `retry-after`), 500 and 502 (Horizon unreachable).
 
 ## Develop
 
@@ -40,10 +47,11 @@ npx wrangler d1 migrations apply cosignly --remote   # every new migration
 npx wrangler deploy
 npx wrangler tail                                    # live logs (JSON lines)
 node scripts/smoke-auth.mjs <API URL>                # sign-in smoke test with a throwaway key
+node scripts/smoke-proposals.mjs <API URL>           # proposal index against real testnet (throwaway 2-of-2 vault)
 ```
 
 Secrets are set with `npx wrangler secret put <NAME>` and never stored in files. W3.1 uses none.
 
 ## Logs
 
-Each request writes one JSON line: `{"event":"request","method":"GET","path":"/health","status":200,"ms":5}`. Auth events are `auth.signed_in`, `auth.rejected` (with `reason`) and `auth.signed_out`. Addresses are shortened, and tokens, signatures and push tokens are never logged.
+Each request writes one JSON line: `{"event":"request","method":"GET","path":"/health","status":200,"ms":5}`. Events: `auth.signed_in`, `auth.rejected` (with `reason`), `auth.signed_out`, `device.registered`, `device.removed`, `proposal.indexed`, `proposal.status` and `horizon.error`. Addresses are shortened, and tokens, signatures and push tokens are never logged.

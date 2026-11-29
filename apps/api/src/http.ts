@@ -3,10 +3,13 @@
 export type ErrorCode =
   | "bad_request"
   | "unauthorized"
+  | "forbidden"
   | "not_found"
+  | "conflict"
   | "method_not_allowed"
   | "payload_too_large"
   | "rate_limited"
+  | "bad_gateway"
   | "internal";
 
 export class ApiError extends Error {
@@ -14,6 +17,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: ErrorCode,
     message: string,
+    /** Machine-readable extras for the app, e.g. `{ reason: "stale" }`. */
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -28,7 +33,8 @@ export function json(body: unknown, status = 200, headers: HeadersInit = {}): Re
 
 export function errorResponse(error: ApiError): Response {
   const headers: HeadersInit = error.status === 429 ? { "retry-after": "60" } : {};
-  return json({ error: { code: error.code, message: error.message } }, error.status, headers);
+  const body = { code: error.code, message: error.message, ...error.details };
+  return json({ error: body }, error.status, headers);
 }
 
 /** Largest JSON body the API accepts. Transaction XDR (W3.2) fits easily. */
