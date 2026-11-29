@@ -10,94 +10,17 @@
 // 4. Sam lists the vault's proposals and sees it; Sam's own proposal → 409 (one open per vault).
 // 5. A random key can't read it (403 / 404).
 // All keys are random and stay in this process; nothing is submitted except the vault setup.
-import {
-  Account,
-  Asset,
-  Keypair,
-  Networks,
-  Operation,
-  TransactionBuilder,
-} from "@stellar/stellar-sdk/base";
+import { Account, Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk/base";
 
-const api = (process.argv[2] ?? "https://cosignly-api.murat-yayla-26.workers.dev").replace(
-  /\/$/,
-  "",
-);
-const horizon = "https://horizon-testnet.stellar.org";
-const passphrase = Networks.TESTNET;
+import { apiFromArgs, check, client, createVault, hex, passphrase } from "./lib.mjs";
 
-function check(label, condition, detail = "") {
-  console.log(`${condition ? "ok  " : "FAIL"} ${label}${detail ? ` (${detail})` : ""}`);
-  if (!condition) process.exit(1);
-}
-
-async function call(method, path, { body, token } = {}) {
-  const response = await fetch(`${api}${path}`, {
-    method,
-    headers: {
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
-      ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await response.text();
-  return { status: response.status, body: text === "" ? null : JSON.parse(text) };
-}
-
-// Must match authChallengeMessage() in packages/shared/src/auth.ts.
-async function signIn(keypair) {
-  const { body: challenge } = await call("POST", "/auth/challenge", {
-    body: { signer: keypair.publicKey() },
-  });
-  const message = [
-    "Cosignly sign-in v1",
-    `Network: ${challenge.network}`,
-    `Signer: ${challenge.signer}`,
-    `Nonce: ${challenge.nonce}`,
-  ].join("\n");
-  const signature = Buffer.from(keypair.sign(new TextEncoder().encode(message))).toString("base64");
-  const { status, body } = await call("POST", "/auth/session", {
-    body: { signer: keypair.publicKey(), nonce: challenge.nonce, signature },
-  });
-  check(`sign in ${keypair.publicKey().slice(0, 6)}`, status === 201, `status ${status}`);
-  return body.token;
-}
-
-async function loadAccount(id) {
-  const response = await fetch(`${horizon}/accounts/${id}`);
-  if (!response.ok) throw new Error(`Horizon ${response.status} for ${id}`);
-  return response.json();
-}
-
-const vaultKey = Keypair.random();
+const { call, signIn } = client(apiFromArgs());
 const alex = Keypair.random();
 const sam = Keypair.random();
 const outsider = Keypair.random();
 
 // 1. Throwaway vault.
-const funded = await fetch(`https://friendbot.stellar.org?addr=${vaultKey.publicKey()}`);
-check("friendbot funded the vault", funded.ok, `status ${funded.status}`);
-const created = await loadAccount(vaultKey.publicKey());
-const setup = new TransactionBuilder(new Account(created.id, created.sequence), {
-  fee: "1000",
-  networkPassphrase: passphrase,
-})
-  .addOperation(Operation.setOptions({ signer: { ed25519PublicKey: alex.publicKey(), weight: 1 } }))
-  .addOperation(Operation.setOptions({ signer: { ed25519PublicKey: sam.publicKey(), weight: 1 } }))
-  .addOperation(
-    Operation.setOptions({ masterWeight: 0, lowThreshold: 2, medThreshold: 2, highThreshold: 2 }),
-  )
-  .setTimeout(120)
-  .build();
-setup.sign(vaultKey);
-const submitted = await fetch(`${horizon}/transactions`, {
-  method: "POST",
-  headers: { "content-type": "application/x-www-form-urlencoded" },
-  body: `tx=${encodeURIComponent(setup.toXDR())}`,
-});
-check("vault set up (2-of-2, master key off)", submitted.ok, `status ${submitted.status}`);
-const vault = await loadAccount(vaultKey.publicKey());
-console.log(`     vault: https://stellar.expert/explorer/testnet/account/${vault.id}`);
+const vault = await createVault([alex, sam]);
 
 // 2. Sign in.
 const alexToken = await signIn(alex);
@@ -106,7 +29,7 @@ const outsiderToken = await signIn(outsider);
 
 // 3. Alex proposes.
 function payment(amount) {
-  const tx = new TransactionBuilder(new Account(vault.id, vault.sequence), {
+  return new TransactionBuilder(new Account(vault.id, vault.sequence), {
     fee: "1000",
     networkPassphrase: passphrase,
   })
@@ -115,11 +38,10 @@ function payment(amount) {
     )
     .setTimebounds(0, Math.floor(Date.now() / 1000) + 7 * 24 * 3600)
     .build();
-  return tx;
 }
 const proposal = payment("1");
 proposal.sign(alex);
-const hash = Buffer.from(proposal.hash()).toString("hex");
+const hash = hex(proposal.hash());
 const first = await call("POST", "/proposals", {
   token: alexToken,
   body: { xdr: proposal.toXDR() },
