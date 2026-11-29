@@ -10,10 +10,10 @@ import {
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { team, useFakeHorizon, vaultAccount } from "./fake-horizon";
+import { team, useFakeNetwork, vaultAccount } from "./fake-network";
 import { call, signIn } from "./helpers";
 
-const horizon = useFakeHorizon();
+const horizon = useFakeNetwork();
 let t: ReturnType<typeof team>;
 
 beforeEach(() => {

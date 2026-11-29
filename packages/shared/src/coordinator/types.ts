@@ -29,7 +29,7 @@ export interface ProposeInput {
   xdr: string;
   /** Submit to the network automatically once the threshold is reached. */
   submitWhenReady: boolean;
-  /** URL the coordinator calls when the proposal changes (Cosignly API, from W3.3). */
+  /** URL the coordinator calls when the proposal changes. Cosignly leaves it unset (ADR 0006). */
   callbackUrl?: string;
   /** When the coordinator may forget the proposal (usually the transaction's max time). */
   expiresAt?: Date;

@@ -20,6 +20,12 @@ Public URL: https://cosignly-api.murat-yayla-26.workers.dev/health
 | `POST` | `/proposals` | Bearer | `{ xdr }` signed by the caller → `{ proposal }` (201 new, 200 already indexed) |
 | `GET` | `/vaults/:id/proposals` | Bearer | `{ proposals }`, newest first (vault signers only) |
 | `GET` | `/proposals/:hash` | Bearer | `{ proposal }` with `xdr` (vault signers only) |
+| `POST` | `/proposals/:hash/sync` | Bearer | Syncs now with Stellar and Refractor (the app calls it after approving) → `{ proposal }` |
+| `POST` | `/refractor/callback` | — | Refractor callback. Always `200`; only the `hash` is used. The app doesn't set it ([ADR 0006](../../docs/decisions/0006-no-refractor-callback-url.md)) |
+
+**Cron (every minute):** syncs up to 10 open proposals, checks Expo push receipts, deletes expired sign-in data.
+
+**Push notifications** (Expo Push Service): "Approval needed" goes to signers who haven't signed yet when a proposal is indexed. "Payment sent" goes to every signer when Stellar has the transaction. Each one carries the proposal hash and `cosignly://proposal/<hash>`. Tokens Expo reports as `DeviceNotRegistered` (on the ticket, or in the receipt 15 minutes later) are deleted.
 
 Request and response types are in `packages/shared/src/api/types.ts`. What `POST /proposals` checks, and the `error.reason` codes for refusals, are in [ADR 0005](../../docs/decisions/0005-proposal-index-checks.md).
 
@@ -48,10 +54,11 @@ npx wrangler deploy
 npx wrangler tail                                    # live logs (JSON lines)
 node scripts/smoke-auth.mjs <API URL>                # sign-in smoke test with a throwaway key
 node scripts/smoke-proposals.mjs <API URL>           # proposal index against real testnet (throwaway 2-of-2 vault)
+node scripts/smoke-sync.mjs <API URL>                # propose → approve → executed, synced by the API (add --with-callback to test the callback)
 ```
 
 Secrets are set with `npx wrangler secret put <NAME>` and never stored in files. W3.1 uses none.
 
 ## Logs
 
-Each request writes one JSON line: `{"event":"request","method":"GET","path":"/health","status":200,"ms":5}`. Events: `auth.signed_in`, `auth.rejected` (with `reason`), `auth.signed_out`, `device.registered`, `device.removed`, `proposal.indexed`, `proposal.status` and `horizon.error`. Addresses are shortened, and tokens, signatures and push tokens are never logged.
+Each request writes one JSON line: `{"event":"request","method":"GET","path":"/health","status":200,"ms":5}`. Events: `auth.signed_in`, `auth.rejected` (with `reason`), `auth.signed_out`, `device.registered`, `device.removed`, `proposal.indexed`, `proposal.status` (`from` → `to`), `push.sent` / `push.skipped` / `push.receipts` / `push.token_removed` / `push.error`, `refractor.callback`, `sync.error`, `cron.run` and `horizon.error`. Addresses are shortened, and tokens, signatures and push tokens are never logged.

@@ -35,6 +35,8 @@ export interface ApiProposal {
   expiresAt: number;
   createdAt: number;
   updatedAt: number;
+  /** Why it failed, as reported by the coordinator (only when `status` is `failed`). */
+  error?: string;
 }
 
 /** `GET /proposals/:hash` also returns the envelope as indexed (base64 XDR). */

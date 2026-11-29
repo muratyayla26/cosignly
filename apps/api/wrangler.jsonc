@@ -31,7 +31,7 @@
     { "name": "API_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
   ],
   "triggers": {
-    // Housekeeping now (expired challenges and sessions); proposal sync is added in W3.3.
-    "crons": ["*/5 * * * *"],
+    // Every minute: sync open proposals, check push receipts, delete expired sign-in data.
+    "crons": ["* * * * *"],
   },
 }
