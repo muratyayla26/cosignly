@@ -1,5 +1,49 @@
 # apps/api
 
-The Cosignly API: a Cloudflare Worker with D1 and a Cron Trigger. Scaffolded in task W3.1 — see [`docs/plan.md`](../../docs/plan.md).
+The Cosignly API: a Cloudflare Worker (`cosignly-api`) with a D1 database and a Cron Trigger.
 
-The API stores metadata only (signers' public keys, push tokens, proposal index). It never receives or stores secret keys or funds.
+The API stores metadata only: signers' public keys, sessions, and from W3.2 push tokens and the proposal index. It never receives or stores secret keys, and it never holds funds.
+
+Public URL: https://cosignly-api.murat-yayla-26.workers.dev/health
+
+## Endpoints
+
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| `GET` | `/health` | — | Service, version, network and database status |
+| `POST` | `/auth/challenge` | — | `{ signer }` → `{ signer, nonce, network, expiresAt }` (single use, 5 min) |
+| `POST` | `/auth/session` | — | `{ signer, nonce, signature }` → `{ token, signer, expiresAt }` (30 days) |
+| `DELETE` | `/auth/session` | Bearer | Signs out the current session |
+| `GET` | `/me` | Bearer | `{ signer, expiresAt }` for the current session |
+
+`signature` is the base64 Ed25519 signature of `authChallengeMessage({ signer, nonce, network })` from `@cosignly/shared`, made with the signer key. See [ADR 0004](../../docs/decisions/0004-api-sign-in-with-webcrypto-ed25519.md).
+
+Errors are JSON: `{ "error": { "code": "unauthorized", "message": "…" } }`. Status codes: 400, 401, 404, 405, 413, 429 (with `retry-after`) and 500.
+
+## Develop
+
+```bash
+pnpm --filter @cosignly/api cf-typegen   # generate worker-configuration.d.ts (also run by typecheck)
+pnpm --filter @cosignly/api test         # Vitest inside workerd, local D1 with migrations applied
+cd apps/api
+npx wrangler d1 migrations apply cosignly --local
+npx wrangler dev                         # http://localhost:8787/health
+```
+
+## Deploy (Murat runs these)
+
+```bash
+cd apps/api
+npx wrangler login
+npx wrangler d1 create cosignly                      # once; put the printed database_id in wrangler.jsonc
+npx wrangler d1 migrations apply cosignly --remote   # every new migration
+npx wrangler deploy
+npx wrangler tail                                    # live logs (JSON lines)
+node scripts/smoke-auth.mjs <API URL>                # sign-in smoke test with a throwaway key
+```
+
+Secrets are set with `npx wrangler secret put <NAME>` and never stored in files. W3.1 uses none.
+
+## Logs
+
+Each request writes one JSON line: `{"event":"request","method":"GET","path":"/health","status":200,"ms":5}`. Auth events are `auth.signed_in`, `auth.rejected` (with `reason`) and `auth.signed_out`. Addresses are shortened, and tokens, signatures and push tokens are never logged.

@@ -14,6 +14,7 @@ export default tseslint.config(
       "**/.expo/**",
       "**/.wrangler/**",
       "apps/mobile/expo-env.d.ts",
+      "apps/api/worker-configuration.d.ts",
       "**/ios/**",
       "**/android/**",
     ],
@@ -64,8 +65,8 @@ export default tseslint.config(
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
   {
-    // Tests may print diagnostic output.
-    files: ["**/*.test.ts", "**/*.test.tsx"],
+    // Tests and CLI scripts may print diagnostic output.
+    files: ["**/*.test.ts", "**/*.test.tsx", "apps/api/scripts/**"],
     rules: { "no-console": "off" },
   },
   prettier,

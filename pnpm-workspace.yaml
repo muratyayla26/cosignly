@@ -4,5 +4,9 @@ packages:
 
 # Dependency install scripts must be approved explicitly (pnpm 12 default).
 # @parcel/watcher (via Jest) ships prebuilt binaries; its script only builds from source.
+# esbuild and workerd (via Wrangler) get their platform binary from an optional dependency;
+# their scripts only re-check or download it.
 allowBuilds:
   "@parcel/watcher": false
+  esbuild: false
+  workerd: false
