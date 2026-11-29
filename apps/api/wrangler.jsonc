@@ -12,7 +12,7 @@
     "STELLAR_NETWORK": "testnet",
     // Sign-in challenge and session lifetimes, in seconds.
     "CHALLENGE_TTL_SECONDS": "300",
-    "SESSION_TTL_SECONDS": "86400",
+    "SESSION_TTL_SECONDS": "2592000", // 30 days (ADR 0004)
   },
   "d1_databases": [
     {

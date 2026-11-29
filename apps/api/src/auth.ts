@@ -95,7 +95,7 @@ export async function createSession(request: Request, env: Env): Promise<Session
   }
 
   const token = randomToken();
-  const expiresAt = now + ttl(env.SESSION_TTL_SECONDS, 86400);
+  const expiresAt = now + ttl(env.SESSION_TTL_SECONDS, 2592000);
   await env.DB.batch([
     env.DB.prepare("INSERT OR IGNORE INTO signers (pubkey, created_at) VALUES (?, ?)").bind(
       signer,

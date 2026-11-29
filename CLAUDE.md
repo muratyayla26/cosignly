@@ -132,7 +132,7 @@ Sprint öncesinde uçtan uca bir testnet prototipi ile aşağıdakiler gerçek c
 - Anahtar asla loglanmaz, backend'e gönderilmez, analytics'e girmez.
 
 ### Backend (Cloudflare Workers + D1 + Cron Triggers)
-- Auth: Worker nonce üretir → uygulama imzalar → Worker Ed25519 imzasını doğrular (Workers WebCrypto Ed25519 veya `@stellar/stellar-base`; Workers'ta sorunsuz olanı doğrula) → kısa ömürlü token.
+- Auth: Worker nonce üretir → uygulama imzalar → Worker Ed25519 imzasını doğrular (Workers WebCrypto Ed25519 veya `@stellar/stellar-base`; Workers'ta sorunsuz olanı doğrula) → oturum token'ı. **Karar (W3.1, ADR 0004):** Web Crypto Ed25519; oturum 30 gün (her yeni oturum biyometrik onay istediği için kısa süre sürekli prompt demek; oturum yalnızca metadata erişimi verir, para hareket ettiremez).
 - Öneri kaydında XDR'ın kaynak hesabı bir kasa mı, öneren o kasanın imzacısı mı → Horizon ile doğrula.
 - D1 şeması (öneri): `signers(pubkey PK, created_at)`, `devices(id, signer_pubkey, expo_push_token, platform, updated_at)`, `vaults(account_id PK, kind, signers_json, thresholds_json, synced_at)`, `proposals(tx_hash PK, vault_id, proposer, xdr, summary_json, status, expires_at, created_at, updated_at)`.
 - Push: Expo Push API (`https://exp.host/--/api/v2/push/send`) + receipt kontrolü + geçersiz token temizliği. Payload'da hassas veri minimum.

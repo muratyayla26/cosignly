@@ -48,7 +48,10 @@ describe("POST /auth/session", () => {
 
     const me = await call("/me", { headers: bearer(token) });
     expect(me.status).toBe(200);
-    expect(await me.json()).toMatchObject({ signer: keypair.publicKey() });
+    const session = await me.json<{ signer: string; expiresAt: number }>();
+    expect(session.signer).toBe(keypair.publicKey());
+    const thirtyDays = 30 * 24 * 60 * 60;
+    expect(session.expiresAt).toBeGreaterThan(Math.floor(Date.now() / 1000) + thirtyDays - 60);
 
     const rows = await env.DB.prepare("SELECT token_hash FROM sessions").all<{
       token_hash: string;

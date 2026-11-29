@@ -12,7 +12,7 @@ Public URL: https://cosignly-api.murat-yayla-26.workers.dev/health
 |---|---|---|---|
 | `GET` | `/health` | — | Service, version, network and database status |
 | `POST` | `/auth/challenge` | — | `{ signer }` → `{ signer, nonce, network, expiresAt }` (single use, 5 min) |
-| `POST` | `/auth/session` | — | `{ signer, nonce, signature }` → `{ token, signer, expiresAt }` (24 h) |
+| `POST` | `/auth/session` | — | `{ signer, nonce, signature }` → `{ token, signer, expiresAt }` (30 days) |
 | `DELETE` | `/auth/session` | Bearer | Signs out the current session |
 | `GET` | `/me` | Bearer | `{ signer, expiresAt }` for the current session |
 
