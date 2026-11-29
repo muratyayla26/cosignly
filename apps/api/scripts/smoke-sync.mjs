@@ -5,11 +5,11 @@
 //
 // 1. Throwaway 2-of-2 vault (Alex + Sam) and a funded recipient.
 // 2. Alex and Sam sign in. Sam registers a made-up Expo push token: Expo answers
-//    DeviceNotRegistered and the API must delete it.
+//    DeviceNotRegistered to "Approval needed" and the API must delete it.
 // 3. Alex proposes 1 XLM: uploaded to Refractor (submit when ready), then indexed.
 // 4. Sam signs and merges the signature on Refractor, then calls POST /proposals/:hash/sync,
 //    as the app does after approving.
-// 5. The API watches until Stellar has it → status "executed".
+// 5. The API watches until Stellar has it → status "executed" → "Payment sent" to Alex's made-up token.
 // Real phones get pushes from W3.4 on; here the push goes to the made-up token only.
 import { Account, Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk/base";
 
@@ -88,7 +88,18 @@ for (let i = 0; i < 10 && !removed; i++) {
 }
 check("invalid push token removed after Expo's answer", removed);
 
-// 4.
+// 4. Alex gets a made-up token too, so "Payment sent" is also handed to Expo (and comes back
+// DeviceNotRegistered). On real phones (W3.4) both notifications are delivered.
+const alexToken2 = `ExponentPushToken[cosignlySmokeAlex${Date.now()}]`;
+const alexDevice = await call("PUT", "/devices", {
+  token: alexToken,
+  body: { pushToken: alexToken2, platform: "ios" },
+});
+check(
+  "Alex's (made-up) push token registered",
+  alexDevice.status === 200,
+  `status ${alexDevice.status}`,
+);
 tx.sign(sam);
 const merged = await refractorPost({ xdr: tx.toXDR() });
 check(
