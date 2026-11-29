@@ -24,3 +24,6 @@ Critical tool and package versions. Update this file in the same PR that changes
 | expo-secure-store | ~58.0.3 | `apps/mobile` | Signer key storage (`requireAuthentication`). Config plugin sets the Face ID text |
 | qrcode | 1.5.4 (exact) | `apps/mobile` | Pure-JS QR encoder (`QRCode.create`); drawn with `react-native-svg`, which Lucide already needs. No native QR library |
 | expo-camera | ~58.0.14 | `apps/mobile` | QR scanning of signer addresses (`CameraView` built-in barcode scanner, QR only). Config plugin: camera text set, microphone and `RECORD_AUDIO` off |
+| Wrangler | 4.169.0 (exact) | `apps/api` | Deploy, D1 migrations, `wrangler types` (generates `worker-configuration.d.ts`, gitignored). Worker `compatibility_date` 2026-11-26 |
+| @cloudflare/vitest-plugin | 1.10.0 (exact) | `apps/api` | Replaces `@cloudflare/vitest-pool-workers` (0.23 only supports Vitest 4). Tests run in workerd with local D1 and rate-limit bindings |
+| Vitest (API) | 5.1.0 (exact) | `apps/api` | Same as `packages/shared` |
