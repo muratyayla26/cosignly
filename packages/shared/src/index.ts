@@ -26,3 +26,4 @@ export * from "./proposal/payment";
 export * from "./proposal/link";
 export * from "./proposal/review";
 export * from "./tx/sign";
+export * from "./auth";
