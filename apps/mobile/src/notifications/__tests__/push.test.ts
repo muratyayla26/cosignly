@@ -2,13 +2,23 @@ import type * as Notifications from "expo-notifications";
 
 import { fakeApi } from "@/api/__tests__/fakeApi";
 
-import { proposalHashFromNotification, registerPushToken, unregisterPushToken } from "../push";
+import * as NotificationsModule from "expo-notifications";
+
+import {
+  getPushPermission,
+  proposalHashFromNotification,
+  registerPushToken,
+  requestPushPermission,
+  unregisterPushToken,
+} from "../push";
 
 let mockToken = "ExponentPushToken[aaa]";
 jest.mock("expo-notifications", () => ({
   AndroidImportance: { HIGH: 4 },
   setNotificationChannelAsync: jest.fn(),
   getExpoPushTokenAsync: jest.fn(async () => ({ type: "expo", data: mockToken })),
+  getPermissionsAsync: jest.fn(),
+  requestPermissionsAsync: jest.fn(),
 }));
 jest.mock("expo-constants", () => ({ expoConfig: { extra: { eas: { projectId: "p1" } } } }));
 
@@ -61,5 +71,32 @@ describe("registerPushToken", () => {
       path: "/devices",
       body: { pushToken: mockToken },
     });
+  });
+});
+
+describe("push permission", () => {
+  const answer = (status: string, canAskAgain: boolean) =>
+    ({ status, canAskAgain, granted: status === "granted", expires: "never" }) as never;
+
+  it("treats a permission Android has never asked for as unanswered", async () => {
+    // Android 13+ reports "denied" with canAskAgain before the first prompt.
+    jest.mocked(NotificationsModule.getPermissionsAsync).mockResolvedValue(answer("denied", true));
+    await expect(getPushPermission()).resolves.toBe("undetermined");
+  });
+
+  it("is denied only when the system won't ask again", async () => {
+    jest.mocked(NotificationsModule.getPermissionsAsync).mockResolvedValue(answer("denied", false));
+    await expect(getPushPermission()).resolves.toBe("denied");
+    jest.mocked(NotificationsModule.getPermissionsAsync).mockResolvedValue(answer("granted", true));
+    await expect(getPushPermission()).resolves.toBe("granted");
+  });
+
+  it("shows the system prompt when unanswered", async () => {
+    jest.mocked(NotificationsModule.getPermissionsAsync).mockResolvedValue(answer("denied", true));
+    jest
+      .mocked(NotificationsModule.requestPermissionsAsync)
+      .mockResolvedValue(answer("granted", true));
+    await expect(requestPushPermission()).resolves.toBe("granted");
+    expect(NotificationsModule.requestPermissionsAsync).toHaveBeenCalled();
   });
 });

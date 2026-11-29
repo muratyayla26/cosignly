@@ -40,9 +40,21 @@ async function ensureAndroidChannel(): Promise<void> {
   });
 }
 
+/**
+ * `denied` only when the system won't show the prompt again. Android 13+
+ * reports a permission it has never asked for as `denied` with
+ * `canAskAgain: true`; that still counts as unanswered.
+ */
+function toPushPermission({
+  status,
+  canAskAgain,
+}: Pick<Notifications.NotificationPermissionsStatus, "status" | "canAskAgain">): PushPermission {
+  if (status === "granted") return "granted";
+  return canAskAgain ? "undetermined" : "denied";
+}
+
 export async function getPushPermission(): Promise<PushPermission> {
-  const { status } = await Notifications.getPermissionsAsync();
-  return status === "granted" ? "granted" : status === "denied" ? "denied" : "undetermined";
+  return toPushPermission(await Notifications.getPermissionsAsync());
 }
 
 /** Shows the system prompt if the user hasn't answered yet. */
@@ -50,8 +62,7 @@ export async function requestPushPermission(): Promise<PushPermission> {
   await ensureAndroidChannel();
   const current = await getPushPermission();
   if (current !== "undetermined") return current;
-  const { status } = await Notifications.requestPermissionsAsync();
-  return status === "granted" ? "granted" : "denied";
+  return toPushPermission(await Notifications.requestPermissionsAsync());
 }
 
 /** This install's Expo push token. Throws on simulators and without permission. */
