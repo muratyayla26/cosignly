@@ -4,6 +4,7 @@ import { Fingerprint, Trash2 } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 
+import { useNotifications } from "@/notifications";
 import { AddressChip, Banner, Button, Card, QrCode, SegmentedControl, Text } from "@/components";
 import { network } from "@/lib/stellar";
 import {
@@ -26,6 +27,7 @@ type UnlockResult = { kind: "ok" } | { kind: "error"; error: SignerKeyError };
 export default function SettingsScreen() {
   const { preference, setPreference } = useTheme();
   const { state, unlock, removeKey } = useSigner();
+  const { disconnect } = useNotifications();
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<UnlockResult | null>(null);
 
@@ -56,7 +58,11 @@ export default function SettingsScreen() {
           text: "Remove key",
           style: "destructive",
           onPress: () => {
-            void removeKey().then(() => router.replace("/onboarding"));
+            // Stop pushes to this phone and sign out of Cosignly first (best effort).
+            void disconnect()
+              .catch(() => undefined)
+              .then(removeKey)
+              .then(() => router.replace("/onboarding"));
           },
         },
       ],
