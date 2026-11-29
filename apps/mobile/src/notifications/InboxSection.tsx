@@ -1,8 +1,8 @@
 import type { ApiProposal } from "@cosignly/shared";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
-import { Bell, ChevronRight } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { Bell, BellOff, ChevronRight, X } from "lucide-react-native";
+import { useCallback } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import type { ApiSession } from "@/api/session";
@@ -10,15 +10,16 @@ import { Banner, Button, Card, Icon, StatusBadge, Text } from "@/components";
 import { timeAgo } from "@/lib/time";
 import { useRemoteData } from "@/lib/useRemoteData";
 import { loadInbox } from "@/proposals/inbox";
-import { SignerErrorBanner, SignerKeyError } from "@/signer";
+import { SignerErrorBanner } from "@/signer";
 import { minTouchTarget, space } from "@/theme";
 import { vaultTitle } from "@/vaults/names";
 
 import { useNotifications } from "./NotificationsProvider";
+import { useTurnOn } from "./useTurnOn";
 
 /**
  * Home's top section: payments waiting for approval in any of the signer's
- * vaults, or the card that turns notifications on.
+ * vaults, and a closable card while notifications aren't on.
  */
 export function InboxSection({
   vaultIds,
@@ -27,20 +28,13 @@ export function InboxSection({
   vaultIds: readonly string[];
   names: Readonly<Record<string, string>>;
 }) {
-  const { session, permission, registered } = useNotifications();
-
-  if (!session) return <EnableCard />;
+  const { session, registered, optedOut, cardDismissed } = useNotifications();
+  // Turned off in Settings on purpose: don't ask again here.
+  const showCard = !registered && !optedOut && !cardDismissed;
   return (
     <>
-      {permission === "denied" ? (
-        <Banner
-          tone="warning"
-          title="Notifications are off"
-          message="You won't hear about payments that need you. Turn notifications on for Cosignly in your phone's settings."
-        />
-      ) : null}
-      {permission === "granted" && !registered ? <EnableCard compact /> : null}
-      <Inbox session={session} vaultIds={vaultIds} names={names} />
+      {showCard ? <NotificationsCard /> : null}
+      {session ? <Inbox session={session} vaultIds={vaultIds} names={names} /> : null}
     </>
   );
 }
@@ -100,50 +94,38 @@ function ProposalRow({ proposal, vaultName }: { proposal: ApiProposal; vaultName
   );
 }
 
-function EnableCard({ compact = false }: { compact?: boolean }) {
-  const { enable, permission } = useNotifications();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [signerError, setSignerError] = useState<SignerKeyError | null>(null);
-
-  const turnOn = async () => {
-    setBusy(true);
-    setMessage(null);
-    setSignerError(null);
-    try {
-      const result = await enable();
-      if (result === "denied") {
-        setMessage(
-          "Notifications are off for Cosignly. You can turn them on in your phone's settings.",
-        );
-      } else if (result === "failed") {
-        setMessage("Couldn't reach Cosignly. Check your connection and try again.");
-      }
-    } catch (e) {
-      if (e instanceof SignerKeyError) setSignerError(e);
-      else setMessage("Something went wrong. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
+function NotificationsCard() {
+  const { permission, dismissCard } = useNotifications();
+  const { busy, message, signerError, turnOn } = useTurnOn();
+  const blocked = permission === "denied";
 
   return (
     <Card>
       <View style={styles.row}>
-        <Icon icon={Bell} color="primary" size="md" />
+        <Icon icon={blocked ? BellOff : Bell} color="primary" size="md" />
         <View style={styles.rowText}>
-          <Text variant="bodyStrong">Get notified when a payment needs you</Text>
-          {compact ? null : (
-            <Text variant="callout" color="textMuted">
-              Your co-signers' proposals show up here, and you get a notification for each one and
-              when a payment is sent. Cosignly's server only learns your public address.
-            </Text>
-          )}
+          <Text variant="bodyStrong">
+            {blocked ? "Notifications are off" : "Get notified when a payment needs you"}
+          </Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          accessibilityHint="You can turn notifications on later in Settings."
+          hitSlop={space.sm}
+          onPress={dismissCard}
+        >
+          <Icon icon={X} color="textMuted" size="sm" />
+        </Pressable>
       </View>
+      <Text variant="callout" color="textMuted">
+        {blocked
+          ? "You won't hear about payments that need you. Turn notifications on for Cosignly in your phone's settings."
+          : "Get a notification for each payment your co-signers propose and when one is sent. Cosignly's server only learns your public address."}
+      </Text>
       {signerError ? <SignerErrorBanner error={signerError} /> : null}
       {message ? <Banner tone="warning" title="Not turned on" message={message} /> : null}
-      {permission === "denied" ? (
+      {blocked ? (
         <Button
           label="Open phone settings"
           variant="secondary"

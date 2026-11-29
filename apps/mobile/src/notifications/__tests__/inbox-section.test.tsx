@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import * as Linking from "expo-linking";
 import { router } from "expo-router";
 
 import { apiProposal, fakeApi } from "@/api/__tests__/fakeApi";
@@ -23,7 +24,12 @@ function state(overrides: Partial<NotificationsState>): NotificationsState {
     permission: "granted",
     session: null,
     registered: false,
+    optedOut: false,
+    cardDismissed: false,
     enable: jest.fn(async () => "on" as const),
+    disable: jest.fn(),
+    askOnce: jest.fn(),
+    dismissCard: jest.fn(),
     adoptSession: jest.fn(),
     disconnect: jest.fn(),
     ...overrides,
@@ -60,9 +66,30 @@ it("lists payments waiting for approval and opens one", async () => {
   expect(router.push).toHaveBeenCalledWith({ pathname: "/proposal/[hash]", params: { hash } });
 });
 
-it("warns when notifications are off in the phone's settings", async () => {
+it("sends the user to the phone's settings when notifications are blocked there", async () => {
   fakeApi();
   jest.mocked(useNotifications).mockReturnValue(state({ session, permission: "denied" }));
   await renderSection();
   expect(screen.getByText("Notifications are off")).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: "Open phone settings" }));
+  expect(Linking.openSettings).toHaveBeenCalled();
+});
+
+it("closes the card", async () => {
+  const dismissCard = jest.fn();
+  jest.mocked(useNotifications).mockReturnValue(state({ dismissCard }));
+  await renderSection();
+  await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+  expect(dismissCard).toHaveBeenCalled();
+});
+
+it.each([
+  ["closed", { cardDismissed: true }],
+  ["turned off in Settings", { optedOut: true }],
+  ["on", { registered: true }],
+])("shows no card when notifications are %s", async (_, overrides) => {
+  jest.mocked(useNotifications).mockReturnValue(state(overrides));
+  await renderSection();
+  expect(screen.queryByText("Get notified when a payment needs you")).toBeNull();
+  expect(screen.queryByText("Notifications are off")).toBeNull();
 });

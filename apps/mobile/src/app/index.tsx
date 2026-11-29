@@ -1,7 +1,7 @@
 import { cryptoSelfCheck } from "@cosignly/shared";
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { Link2, Palette, Plus, QrCode as QrCodeIcon, Settings } from "lucide-react-native";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -18,6 +18,7 @@ import { brandImages, LOCKUP_HORIZONTAL_RATIO } from "@/lib/brand";
 import { network } from "@/lib/stellar";
 import { timeAgo } from "@/lib/time";
 import { useNetworkStatus } from "@/lib/useNetworkStatus";
+import { useNotifications } from "@/notifications";
 import { InboxSection } from "@/notifications/InboxSection";
 import { useRemoteData } from "@/lib/useRemoteData";
 import { useSigner } from "@/signer";
@@ -48,6 +49,11 @@ function VaultList({ publicKey }: { publicKey: string }) {
       focused.current = true;
     }, [reload]),
   );
+  // First launch with a key: ask for notifications once (system prompt, then sign-in).
+  const { askOnce } = useNotifications();
+  useEffect(() => {
+    void askOnce();
+  }, [askOnce]);
   // Runs once per launch: proves secure randomness + Ed25519 work on this device.
   const selfCheck = useMemo(() => cryptoSelfCheck(), []);
 

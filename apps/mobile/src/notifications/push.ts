@@ -16,6 +16,7 @@ import type { ApiSession } from "@/api/session";
 /** Android channel the API's pushes land in (also the FCM default channel in app.json). */
 export const ANDROID_CHANNEL_ID = "default";
 const REGISTERED_ITEM = "cosignly.push.registered";
+const PREFS_ITEM = "cosignly.push.prefs";
 
 export type PushPermission = "granted" | "denied" | "undetermined";
 
@@ -124,6 +125,38 @@ export async function unregisterPushToken(session: ApiSession | null): Promise<v
     }).catch(() => undefined);
   }
   await AsyncStorage.removeItem(REGISTERED_ITEM);
+}
+
+/** This install's notification choices. */
+export interface PushPrefs {
+  /** The first-launch prompt has run. */
+  asked: boolean;
+  /** The home card was closed. */
+  cardDismissed: boolean;
+  /** Turned off in Settings: don't register this phone again until turned back on. */
+  optedOut: boolean;
+}
+
+const NO_PREFS: PushPrefs = { asked: false, cardDismissed: false, optedOut: false };
+
+export async function loadPushPrefs(): Promise<PushPrefs> {
+  try {
+    const raw = await AsyncStorage.getItem(PREFS_ITEM);
+    return raw ? { ...NO_PREFS, ...(JSON.parse(raw) as Partial<PushPrefs>) } : NO_PREFS;
+  } catch {
+    return NO_PREFS;
+  }
+}
+
+export async function savePushPrefs(patch: Partial<PushPrefs>): Promise<PushPrefs> {
+  const next = { ...(await loadPushPrefs()), ...patch };
+  await AsyncStorage.setItem(PREFS_ITEM, JSON.stringify(next));
+  return next;
+}
+
+/** Forgets the choices, e.g. when the key is removed (a new key starts fresh). */
+export async function clearPushPrefs(): Promise<void> {
+  await AsyncStorage.removeItem(PREFS_ITEM);
 }
 
 /** The proposal a tapped notification points to, or `null`. */

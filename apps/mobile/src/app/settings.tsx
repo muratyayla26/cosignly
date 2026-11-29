@@ -4,7 +4,7 @@ import { Fingerprint, Trash2 } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 
-import { useNotifications } from "@/notifications";
+import { NotificationsSetting, useNotifications } from "@/notifications";
 import { AddressChip, Banner, Button, Card, QrCode, SegmentedControl, Text } from "@/components";
 import { network } from "@/lib/stellar";
 import {
@@ -103,6 +103,10 @@ export default function SettingsScreen() {
           ) : null}
           {result?.kind === "error" ? <SignerErrorBanner error={result.error} /> : null}
         </Card>
+      </Section>
+
+      <Section title="Notifications">
+        <NotificationsSetting />
       </Section>
 
       <Section title="Appearance">
