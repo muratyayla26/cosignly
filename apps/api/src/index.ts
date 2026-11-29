@@ -7,45 +7,108 @@ import {
   deleteExpiredAuth,
   deleteSession,
   requireSession,
+  type Session,
 } from "./auth";
+import { registerDevice, unregisterDevice } from "./devices";
 import { ApiError, errorResponse, json } from "./http";
 import { log } from "./log";
+import { createProposal, getProposal, listVaultProposals } from "./proposals";
 
 /**
- * Cosignly API. Stores metadata only (public keys, sessions, and from W3.2 push
- * tokens and the proposal index). It never receives secret keys or holds funds.
+ * Cosignly API. Stores metadata only (public keys, sessions, push tokens and the
+ * proposal index). It never receives secret keys or holds funds.
  */
 
-type Handler = (request: Request, env: Env) => Promise<Response>;
+type Handler = (request: Request, env: Env, params: string[]) => Promise<Response>;
 
-const routes: Record<string, Partial<Record<string, Handler>>> = {
-  "/health": { GET: health },
-  "/auth/challenge": {
-    POST: async (request, env) => {
-      await limitByClient(request, env);
-      return json(await createChallenge(request, env), 201);
+interface Route {
+  path: RegExp;
+  methods: Partial<Record<string, Handler>>;
+}
+
+/** Handler that requires a session and applies the per-signer rate limit. */
+function signedIn(
+  handler: (request: Request, env: Env, session: Session, params: string[]) => Promise<Response>,
+): Handler {
+  return async (request, env, params) => {
+    const session = await requireSession(request, env);
+    await limitBySigner(session.signer, env);
+    return handler(request, env, session, params);
+  };
+}
+
+const routes: Route[] = [
+  { path: /^\/health$/, methods: { GET: health } },
+  {
+    path: /^\/auth\/challenge$/,
+    methods: {
+      POST: async (request, env) => {
+        await limitByClient(request, env);
+        return json(await createChallenge(request, env), 201);
+      },
     },
   },
-  "/auth/session": {
-    POST: async (request, env) => {
-      await limitByClient(request, env);
-      return json(await createSession(request, env), 201);
-    },
-    DELETE: async (request, env) => {
-      const session = await requireSession(request, env);
-      await limitBySigner(session.signer, env);
-      await deleteSession(session, env);
-      return new Response(null, { status: 204 });
-    },
-  },
-  "/me": {
-    GET: async (request, env) => {
-      const session = await requireSession(request, env);
-      await limitBySigner(session.signer, env);
-      return json({ signer: session.signer, expiresAt: session.expiresAt });
+  {
+    path: /^\/auth\/session$/,
+    methods: {
+      POST: async (request, env) => {
+        await limitByClient(request, env);
+        return json(await createSession(request, env), 201);
+      },
+      DELETE: async (request, env) => {
+        const session = await requireSession(request, env);
+        await limitBySigner(session.signer, env);
+        await deleteSession(session, env);
+        return new Response(null, { status: 204 });
+      },
     },
   },
-};
+  {
+    path: /^\/me$/,
+    methods: {
+      GET: signedIn(async (_request, _env, session) =>
+        json({ signer: session.signer, expiresAt: session.expiresAt }),
+      ),
+    },
+  },
+  {
+    path: /^\/devices$/,
+    methods: {
+      PUT: signedIn(async (request, env, session) =>
+        json(await registerDevice(request, env, session)),
+      ),
+      DELETE: signedIn(async (request, env, session) => {
+        await unregisterDevice(request, env, session);
+        return new Response(null, { status: 204 });
+      }),
+    },
+  },
+  {
+    path: /^\/proposals$/,
+    methods: {
+      POST: signedIn(async (request, env, session) => {
+        const { status, proposal } = await createProposal(request, env, session);
+        return json({ proposal }, status);
+      }),
+    },
+  },
+  {
+    path: /^\/proposals\/([^/]+)$/,
+    methods: {
+      GET: signedIn(async (_request, env, session, [hash = ""]) =>
+        json({ proposal: await getProposal(env, session, hash) }),
+      ),
+    },
+  },
+  {
+    path: /^\/vaults\/([^/]+)\/proposals$/,
+    methods: {
+      GET: signedIn(async (_request, env, session, [vaultId = ""]) =>
+        json(await listVaultProposals(env, session, vaultId)),
+      ),
+    },
+  },
+];
 
 async function health(_request: Request, env: Env): Promise<Response> {
   let database: "ok" | "error" = "ok";
@@ -89,13 +152,16 @@ function limitBySigner(signer: string, env: Env): Promise<void> {
 
 async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
-  const methods = routes[pathname];
-  if (methods === undefined) throw new ApiError(404, "not_found", "Not found.");
-  const handler = methods[request.method];
-  if (handler === undefined) {
-    throw new ApiError(405, "method_not_allowed", "Method not allowed.");
+  for (const { path, methods } of routes) {
+    const match = path.exec(pathname);
+    if (match === null) continue;
+    const handler = methods[request.method];
+    if (handler === undefined) {
+      throw new ApiError(405, "method_not_allowed", "Method not allowed.");
+    }
+    return handler(request, env, match.slice(1).map(decodeURIComponent));
   }
-  return handler(request, env);
+  throw new ApiError(404, "not_found", "Not found.");
 }
 
 export default {
