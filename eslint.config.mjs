@@ -14,6 +14,7 @@ export default tseslint.config(
       "**/.expo/**",
       "**/.wrangler/**",
       "apps/mobile/expo-env.d.ts",
+      "apps/api/worker-configuration.d.ts",
       "**/ios/**",
       "**/android/**",
     ],

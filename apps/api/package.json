@@ -1,0 +1,24 @@
+{
+  "name": "@cosignly/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cosignly API: Cloudflare Worker + D1. Stores metadata only, never keys or funds.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "cf-typegen": "wrangler types",
+    "typecheck": "wrangler types && tsc -p tsconfig.json && tsc -p test/tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cosignly/shared": "workspace:*",
+    "@stellar/stellar-sdk": "17.4.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.0",
+    "vitest": "5.1.0",
+    "wrangler": "4.169.0"
+  }
+}

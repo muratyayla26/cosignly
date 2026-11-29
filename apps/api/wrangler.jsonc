@@ -1,0 +1,37 @@
+// Cosignly API — Cloudflare Worker configuration.
+// The Worker stores metadata only (public keys, push tokens, proposal index). No secrets live here;
+// secrets are set with `wrangler secret put` (see README).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cosignly-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-26",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    "STELLAR_NETWORK": "testnet",
+    // Sign-in challenge and session lifetimes, in seconds.
+    "CHALLENGE_TTL_SECONDS": "300",
+    "SESSION_TTL_SECONDS": "86400",
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cosignly",
+      // Not a secret: it only names the database inside the Cloudflare account.
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations",
+    },
+  ],
+  // Approximate per-location limits (Workers Rate Limiting binding; period must be 10 or 60 s).
+  "ratelimits": [
+    // Unauthenticated sign-in endpoints, keyed by client IP.
+    { "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    // Authenticated endpoints, keyed by signer address.
+    { "name": "API_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+  ],
+  "triggers": {
+    // Housekeeping now (expired challenges and sessions); proposal sync is added in W3.3.
+    "crons": ["*/5 * * * *"],
+  },
+}

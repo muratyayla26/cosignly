@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Runtime and binding types come from `wrangler types` (worker-configuration.d.ts).
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src", "worker-configuration.d.ts"]
+}
