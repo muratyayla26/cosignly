@@ -10,6 +10,11 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
 import { useStackScreenOptions } from "@/lib/stackOptions";
+import {
+  configureNotifications,
+  NotificationsProvider,
+  useNotificationTaps,
+} from "@/notifications";
 import { SignerProvider, useSigner } from "@/signer";
 import { ThemeProvider, useTheme } from "@/theme";
 import { VaultNamesProvider } from "@/vaults/names";
@@ -17,14 +22,18 @@ import { VaultNamesProvider } from "@/vaults/names";
 // Keep the native splash up until fonts, the stored theme choice and the signer
 // state are ready (no flash, no glimpse of the wrong first screen).
 void SplashScreen.preventAutoHideAsync();
+// Show notifications while the app is open too.
+configureNotifications();
 
 export default function RootLayout() {
   return (
     <ThemeProvider>
       <SignerProvider>
-        <VaultNamesProvider>
-          <RootStack />
-        </VaultNamesProvider>
+        <NotificationsProvider>
+          <VaultNamesProvider>
+            <RootStack />
+          </VaultNamesProvider>
+        </NotificationsProvider>
       </SignerProvider>
     </ThemeProvider>
   );
@@ -46,6 +55,8 @@ function RootStack() {
   useEffect(() => {
     if (loaded) void SplashScreen.hideAsync();
   }, [loaded]);
+  // A tapped notification opens its proposal, also on a cold start (once the navigator is up).
+  useNotificationTaps(loaded && signer.status === "ready");
 
   if (!loaded) return null;
 

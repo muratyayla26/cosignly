@@ -52,6 +52,14 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "../../assets/brand/adaptive-icon-monochrome.png",
+          "color": "#4B4CE0",
+          "defaultChannel": "default"
+        }
       ]
     ],
     "experiments": {

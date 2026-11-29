@@ -8,10 +8,11 @@ import {
   type HorizonAccount,
   type Keypair,
 } from "@cosignly/shared";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { Share } from "react-native";
 
+import { fakeApi, noNetwork } from "@/api/__tests__/fakeApi";
 import OpenProposalScreen from "@/app/proposal/open";
 import ProposalScreen from "@/app/proposal/[hash]";
 import { coordinator } from "@/lib/stellar";
@@ -96,6 +97,7 @@ async function renderScreen(ui = <ProposalScreen />) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  noNetwork();
   mockVault = setupAccount;
   mockLedgerTx = null;
   samKey = generateSignerKeypair();
@@ -133,6 +135,26 @@ describe("Review and approve", () => {
     expect(signed?.network).toBe("testnet");
     expect(signed?.signedXdr).not.toBe(envelope); // carries the new signature
     expect(await screen.findByText("Approved. Sending to Stellar…")).toBeTruthy();
+  });
+
+  it("asks the Cosignly API to sync right after approving", async () => {
+    const api = fakeApi();
+    jest
+      .mocked(coordinator.addSignature)
+      .mockResolvedValue(status({ state: "ready", signedBy: [ALEX, SAM] }));
+    await renderScreen();
+    jest
+      .mocked(coordinator.getStatus)
+      .mockResolvedValueOnce(status())
+      .mockResolvedValue(status({ state: "ready", signedBy: [ALEX, SAM] }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() =>
+      expect(api.calls.map((c) => `${c.method} ${c.path}`)).toContain(
+        `POST /proposals/${HASH}/sync`,
+      ),
+    );
+    // The sign-in rode along in the same biometric prompt.
+    expect(unlock).toHaveBeenCalledTimes(1);
   });
 
   it("doesn't sign when enough approvals arrived meanwhile", async () => {
