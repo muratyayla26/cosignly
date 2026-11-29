@@ -47,8 +47,11 @@ import {
   QuorumProgress,
   Text,
 } from "@/components";
+import { syncProposal } from "@/api/proposals";
+import { unlockWithSession } from "@/api/session";
 import { coordinator, network, usdc } from "@/lib/stellar";
 import { useRemoteData } from "@/lib/useRemoteData";
+import { useNotifications } from "@/notifications";
 import { loadProposal } from "@/proposals/load";
 import { biometricName, SignerErrorBanner, SignerKeyError, useSigner } from "@/signer";
 import { monoFontFamily, screenPadding, space, useTheme } from "@/theme";
@@ -121,6 +124,7 @@ function ProposalBody({
   reload: () => Promise<void>;
 }) {
   const { state: signer, unlock } = useSigner();
+  const { adoptSession } = useNotifications();
   const { names } = useVaultNames();
   const me = signer.status === "ready" ? signer.publicKey : "";
   const [busy, setBusy] = useState(false);
@@ -186,12 +190,20 @@ function ProposalBody({
         setMessage("Enough signers approved meanwhile. Your approval isn't needed.");
         return;
       }
-      const signedXdr = await unlock(`Approve: ${tx.title}`, (keypair) =>
-        addSignatureToEnvelope(fresh.status.xdr, keypair, network),
+      // One prompt signs the approval and, if needed, the Cosignly sign-in.
+      const { result: signedXdr, session } = await unlockWithSession(
+        me,
+        unlock,
+        `Approve: ${tx.title}`,
+        (keypair) => addSignatureToEnvelope(fresh.status.xdr, keypair, network),
       );
       const after = await coordinator.addSignature({ network: network.id, signedXdr });
       if (!after.signedBy.includes(me)) {
         setMessage("Your approval wasn't accepted. Pull down to refresh and try again.");
+      } else if (session) {
+        adoptSession(session);
+        // Tell the API right away, so "Payment sent" reaches everyone within seconds.
+        void syncProposal(session, hash).catch(() => undefined);
       }
     } catch (e) {
       if (e instanceof SignerKeyError) setSignerError(e);

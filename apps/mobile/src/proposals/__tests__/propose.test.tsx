@@ -10,6 +10,8 @@ import { ThemeProvider } from "@/theme";
 
 import vaultAccountFixture from "../../../../../packages/shared/src/horizon/__fixtures__/vault-account.json";
 import setupAccount from "../../../../../packages/shared/src/vault/__fixtures__/setup-account.json";
+import { fakeApi, noNetwork } from "@/api/__tests__/fakeApi";
+
 import { loadLocalProposal, saveLocalProposal } from "../store";
 
 // Real testnet accounts: the W2.2 2-of-3 vault (Alex, Sam, Jordan) and, as the
@@ -80,6 +82,7 @@ async function fill(amount: string, destination = RECIPIENT) {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  noNetwork();
   await AsyncStorage.clear();
   // A key that is one of the vault's signers. The signature itself isn't checked here.
   alex = generateSignerKeypair();
@@ -122,6 +125,35 @@ describe("Propose payment", () => {
       title: "Send 25 XLM to GDDT…NLOL",
       sequence: (BigInt(setupAccount.sequence) + 1n).toString(),
     });
+  });
+
+  it("indexes the uploaded proposal on the Cosignly API so co-signers are notified", async () => {
+    const api = fakeApi();
+    await renderScreen();
+    await fill("25");
+    await fireEvent.press(await screen.findByRole("button", { name: "Sign and propose" }));
+    expect(await screen.findByText("Payment proposed")).toBeTruthy();
+
+    // One biometric prompt covered the payment and the sign-in.
+    expect(unlock).toHaveBeenCalledTimes(1);
+    expect(api.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      "POST /auth/challenge",
+      "POST /auth/session",
+      "POST /proposals",
+    ]);
+    // Uploaded to Refractor first, then indexed with the same signed envelope.
+    const uploaded = jest.mocked(coordinator.propose).mock.calls[0]?.[0]?.xdr;
+    expect(api.calls[2]).toMatchObject({ token: "session-token", body: { xdr: uploaded } });
+    expect(screen.queryByText("Co-signers weren't notified")).toBeNull();
+  });
+
+  it("still proposes when the Cosignly API is down, and says co-signers weren't notified", async () => {
+    await renderScreen();
+    await fill("25");
+    await fireEvent.press(await screen.findByRole("button", { name: "Sign and propose" }));
+    expect(await screen.findByText("Payment proposed")).toBeTruthy();
+    expect(screen.getByText("Co-signers weren't notified")).toBeTruthy();
+    expect(coordinator.propose).toHaveBeenCalled();
   });
 
   it("explains problems before anything is signed", async () => {

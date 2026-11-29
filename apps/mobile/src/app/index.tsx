@@ -18,6 +18,7 @@ import { brandImages, LOCKUP_HORIZONTAL_RATIO } from "@/lib/brand";
 import { network } from "@/lib/stellar";
 import { timeAgo } from "@/lib/time";
 import { useNetworkStatus } from "@/lib/useNetworkStatus";
+import { InboxSection } from "@/notifications/InboxSection";
 import { useRemoteData } from "@/lib/useRemoteData";
 import { useSigner } from "@/signer";
 import { minTouchTarget, screenPadding, space, useTheme } from "@/theme";
@@ -106,6 +107,13 @@ function VaultList({ publicKey }: { publicKey: string }) {
             message={`Details: ${selfCheck.error ?? "unknown"}`}
           />
         )}
+
+        {vaults.state.kind === "ready" && vaults.state.data.length > 0 ? (
+          <InboxSection
+            vaultIds={vaults.state.data.map(({ vault }) => vault.accountId)}
+            names={names}
+          />
+        ) : null}
 
         <Text variant="title" accessibilityRole="header">
           Your vaults

@@ -31,7 +31,10 @@ import {
   Text,
   TextField,
 } from "@/components";
+import { indexProposal } from "@/api/proposals";
+import { unlockWithSession } from "@/api/session";
 import { coordinator, horizon, network, usdc } from "@/lib/stellar";
+import { useNotifications } from "@/notifications";
 import { loadPendingProposal, saveLocalProposal, type PendingProposal } from "@/proposals/store";
 import { biometricName, SignerErrorBanner, SignerKeyError, useSigner } from "@/signer";
 import { screenPadding, space, useTheme } from "@/theme";
@@ -43,7 +46,14 @@ type Phase =
   | { kind: "blocked"; pending: PendingProposal }
   | { kind: "form" }
   | { kind: "confirm"; summary: DecodedTransaction }
-  | { kind: "done"; hash: string; approvals: number; required: number };
+  | {
+      kind: "done";
+      hash: string;
+      approvals: number;
+      required: number;
+      /** The Cosignly API indexed it, so the other signers are notified. */
+      notified: boolean;
+    };
 
 const ASSETS = [
   { value: "XLM", label: "XLM" },
@@ -58,6 +68,7 @@ export default function ProposePaymentScreen() {
   const { colors } = useTheme();
   const { state: signer, unlock } = useSigner();
   const { names } = useVaultNames();
+  const { adoptSession } = useNotifications();
   const me = signer.status === "ready" ? signer.publicKey : "";
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [vault, setVault] = useState<AccountInfo | null>(null);
@@ -153,10 +164,16 @@ export default function ProposePaymentScreen() {
       }
       const account = result.account;
       const tx = buildPaymentProposal({ vault: account, draft, usdc, network });
-      const signedXdr = await unlock(`Sign: ${summaryTitle(phase)}`, (keypair) => {
-        tx.sign(keypair);
-        return tx.toXDR();
-      });
+      // One prompt signs the payment and, if needed, the Cosignly sign-in.
+      const { result: signedXdr, session } = await unlockWithSession(
+        me,
+        unlock,
+        `Sign: ${summaryTitle(phase)}`,
+        (keypair) => {
+          tx.sign(keypair);
+          return tx.toXDR();
+        },
+      );
       const maxTime = tx.timeBounds?.maxTime;
       const expiresAt = maxTime ? new Date(Number(maxTime) * 1000) : undefined;
       const ref = await coordinator.propose({
@@ -175,12 +192,23 @@ export default function ProposePaymentScreen() {
         createdAt: new Date().toISOString(),
         ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
       });
+      // Uploaded first, then indexed: the index must never point at a proposal Refractor doesn't have.
+      // If the API is down the payment still works; co-signers just aren't notified.
+      let notified = false;
+      if (session) {
+        adoptSession(session);
+        notified = await indexProposal(session, signedXdr).then(
+          () => true,
+          () => false,
+        );
+      }
       const progress = approvalProgress(toVault(account), status.signedBy);
       setPhase({
         kind: "done",
         hash: ref.hash,
         approvals: progress.approvals,
         required: progress.required,
+        notified,
       });
     } catch (e) {
       if (e instanceof RefractorError) {
@@ -288,6 +316,13 @@ export default function ProposePaymentScreen() {
             <Card>
               <QuorumProgress approvals={phase.approvals} required={phase.required} />
             </Card>
+            {phase.notified ? null : (
+              <Banner
+                tone="warning"
+                title="Co-signers weren't notified"
+                message="Cosignly couldn't reach its server. Share the signing link from the payment screen so the others can approve."
+              />
+            )}
             <Button
               label="View on Refractor"
               icon={ExternalLink}
