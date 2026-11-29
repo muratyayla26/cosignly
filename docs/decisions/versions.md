@@ -27,3 +27,4 @@ Critical tool and package versions. Update this file in the same PR that changes
 | Wrangler | 4.169.0 (exact) | `apps/api` | Deploy, D1 migrations, `wrangler types` (generates `worker-configuration.d.ts`, gitignored). Worker `compatibility_date` 2026-11-26 |
 | @cloudflare/vitest-plugin | 1.10.0 (exact) | `apps/api` | Replaces `@cloudflare/vitest-pool-workers` (0.23 only supports Vitest 4). Tests run in workerd with local D1 and rate-limit bindings |
 | Vitest (API) | 5.1.0 (exact) | `apps/api` | Same as `packages/shared` |
+| expo-notifications | ~58.1.10 | `apps/mobile` | Push token, permission, Android channel `default`, taps (`getLastNotificationResponse` for cold start). Config plugin: monochrome icon, color, FCM default channel; adds `aps-environment` |
