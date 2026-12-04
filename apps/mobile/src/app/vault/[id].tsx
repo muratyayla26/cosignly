@@ -1,9 +1,11 @@
 import {
-  approvalProgress,
   assetCode,
+  canProposeAgain,
   explorerAccountUrl,
   explorerTransactionUrl,
   formatAmount,
+  isOpenPhase,
+  truncateAddress,
   xlmReserve,
   type ActivityKind,
   type VaultActivity,
@@ -44,7 +46,8 @@ import {
   ThresholdSummary,
 } from "@/components";
 import { coordinator, network } from "@/lib/stellar";
-import { loadPendingProposal, removeLocalProposal, type PendingProposal } from "@/proposals/store";
+import { useNotifications } from "@/notifications";
+import { dismissProposal, loadVaultProposal, type VaultProposal } from "@/proposals/store";
 import { timeAgo } from "@/lib/time";
 import { useRemoteData } from "@/lib/useRemoteData";
 import { useSigner } from "@/signer";
@@ -122,20 +125,30 @@ function VaultBody({ data }: { data: VaultDetail }) {
   const reserve = xlmReserve(account);
   const equalWeights = vault.signers.every((s) => s.weight === vault.signers[0]?.weight);
   const isSigner = vault.signers.some((s) => s.key === me);
-  const loadPending = useCallback(() => loadPendingProposal(account, coordinator), [account]);
-  const pending = useRemoteData(loadPending);
-  const pendingProposal = pending.state.kind === "ready" ? pending.state.data : null;
+  const { session } = useNotifications();
+  const loadLatest = useCallback(
+    () => loadVaultProposal({ account, me: me ?? "", session, coordinator }),
+    [account, me, session],
+  );
+  const latest = useRemoteData(loadLatest);
+  const proposal = latest.state.kind === "ready" ? latest.state.data : null;
+  // One open proposal per vault (v1): no new one until it closes.
+  const open = proposal !== null && isOpenPhase(proposal.phase);
 
   return (
     <>
-      {pendingProposal ? (
-        <PendingCard
-          pending={pendingProposal}
-          vault={vault}
-          onDismiss={() => void removeLocalProposal(vault.accountId).then(() => pending.reload())}
+      {proposal ? (
+        <ProposalCard
+          proposal={proposal}
+          me={me}
+          canPropose={isSigner}
+          vaultId={vault.accountId}
+          onDismiss={() =>
+            void dismissProposal(vault.accountId, proposal.hash).then(() => latest.reload())
+          }
         />
       ) : null}
-      {isSigner && !pendingProposal?.open ? (
+      {isSigner && !open ? (
         <Button
           label="Propose payment"
           icon={Send}
@@ -214,54 +227,81 @@ function VaultBody({ data }: { data: VaultDetail }) {
   );
 }
 
-/** This phone's proposal for the vault: approvals so far and where it stands. */
-function PendingCard({
-  pending,
-  vault,
-  onDismiss,
-}: {
-  pending: PendingProposal;
-  vault: VaultDetail["vault"];
-  onDismiss: () => void;
-}) {
-  const { local, status, open, stale } = pending;
-  const progress = approvalProgress(vault, status.signedBy);
-  const expires = status.maxTime?.toLocaleString(undefined, {
+/** Plain-language status line for each phase. */
+function phaseLine(proposal: VaultProposal): string {
+  const expires = proposal.expiresAt?.toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   });
-  const line = stale
-    ? "Can't be sent anymore: another transaction from this vault went first."
-    : status.state === "collecting"
-      ? `Waiting for approvals${expires ? ` · expires ${expires}` : ""}`
-      : status.state === "ready"
-        ? "Approved. Sending to Stellar…"
-        : status.state === "submitted"
-          ? "Sent."
-          : status.state === "expired"
-            ? "Expired before enough signers approved."
-            : `Failed${status.error ? `: ${status.error}` : "."}`;
+  switch (proposal.phase) {
+    case "collecting":
+      return `Waiting for approvals${expires ? ` · expires ${expires}` : ""}`;
+    case "sending":
+      return "Approved. Sending to Stellar…";
+    case "executed":
+      return "Sent.";
+    case "failed":
+      return `Stellar didn't accept it. Nothing was sent.${proposal.error ? ` Reason: ${proposal.error}.` : ""}`;
+    case "expired":
+      return "Expired before enough signers approved. Nothing was sent.";
+    case "stale":
+      return "Can't be sent anymore: another transaction from this vault went first. Nothing was sent.";
+  }
+}
+
+/** The vault's latest proposal (any signer's): approvals so far and where it stands. */
+function ProposalCard({
+  proposal,
+  me,
+  canPropose,
+  vaultId,
+  onDismiss,
+}: {
+  proposal: VaultProposal;
+  me: string | null;
+  canPropose: boolean;
+  vaultId: string;
+  onDismiss: () => void;
+}) {
+  const open = isOpenPhase(proposal.phase);
+  const again = canPropose && canProposeAgain(proposal.phase);
+  const by = proposal.proposer === me ? "you" : truncateAddress(proposal.proposer);
+  const review = () =>
+    router.push({ pathname: "/proposal/[hash]", params: { hash: proposal.hash } });
 
   return (
-    <Section title="Proposed payment">
+    <Section title={open ? "Waiting for approval" : "Last proposal"}>
       <Card>
-        <Text variant="bodyStrong">{local.title}</Text>
-        <QuorumProgress approvals={progress.approvals} required={progress.required} />
+        <Text variant="bodyStrong">{proposal.title}</Text>
+        <Text variant="caption" color="textMuted">
+          Proposed by {by}
+        </Text>
+        {open || proposal.phase === "executed" ? (
+          <QuorumProgress
+            approvals={proposal.progress.approvals}
+            required={proposal.progress.required}
+          />
+        ) : null}
         <Text
           variant="callout"
-          color={open || status.state === "submitted" ? "textMuted" : "warning"}
+          color={open || proposal.phase === "executed" ? "textMuted" : "warning"}
         >
-          {line}
+          {phaseLine(proposal)}
         </Text>
-        <Button
-          label="Review"
-          icon={ChevronRight}
-          variant="secondary"
-          fullWidth
-          onPress={() =>
-            router.push({ pathname: "/proposal/[hash]", params: { hash: local.hash } })
-          }
-        />
+        {again ? (
+          <Button
+            label="Propose again"
+            icon={Send}
+            fullWidth
+            onPress={() =>
+              router.push({
+                pathname: "/propose/[vaultId]",
+                params: { vaultId, from: proposal.hash },
+              })
+            }
+          />
+        ) : null}
+        <Button label="Review" icon={ChevronRight} variant="secondary" fullWidth onPress={review} />
         {open ? null : <Button label="Dismiss" variant="ghost" fullWidth onPress={onDismiss} />}
       </Card>
     </Section>

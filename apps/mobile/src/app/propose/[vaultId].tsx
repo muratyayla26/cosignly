@@ -5,6 +5,7 @@ import {
   checkPaymentDraft,
   decodeTransaction,
   formatAmount,
+  isOpenPhase,
   refractorTxUrl,
   RefractorError,
   toVault,
@@ -18,7 +19,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { ArrowRight, ClipboardPaste, ExternalLink, Fingerprint } from "lucide-react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
 import {
@@ -31,11 +32,18 @@ import {
   Text,
   TextField,
 } from "@/components";
+import { ApiRequestError } from "@/api/client";
 import { indexProposal } from "@/api/proposals";
 import { unlockWithSession } from "@/api/session";
 import { coordinator, horizon, network, usdc } from "@/lib/stellar";
 import { useNotifications } from "@/notifications";
-import { loadPendingProposal, saveLocalProposal, type PendingProposal } from "@/proposals/store";
+import { loadDraftFrom } from "@/proposals/load";
+import {
+  loadVaultProposal,
+  removeLocalProposal,
+  saveLocalProposal,
+  type VaultProposal,
+} from "@/proposals/store";
 import { biometricName, SignerErrorBanner, SignerKeyError, useSigner } from "@/signer";
 import { screenPadding, space, useTheme } from "@/theme";
 import { useVaultNames, vaultTitle } from "@/vaults/names";
@@ -43,7 +51,7 @@ import { useVaultNames, vaultTitle } from "@/vaults/names";
 type Phase =
   | { kind: "loading" }
   | { kind: "unavailable"; message: string }
-  | { kind: "blocked"; pending: PendingProposal }
+  | { kind: "blocked"; open: VaultProposal }
   | { kind: "form" }
   | { kind: "confirm"; summary: DecodedTransaction }
   | {
@@ -53,6 +61,11 @@ type Phase =
       required: number;
       /** The Cosignly API indexed it, so the other signers are notified. */
       notified: boolean;
+    }
+  | {
+      /** Another signer's proposal for the same vault was indexed first. */
+      kind: "lost-race";
+      theirs: string;
     };
 
 const ASSETS = [
@@ -62,13 +75,17 @@ const ASSETS = [
 
 const emptyDraft: PaymentDraft = { asset: "XLM", destination: "", amount: "", memo: "" };
 
-/** Propose a payment from a vault: fill in → review → sign with biometrics → upload for approval. */
+/**
+ * Propose a payment from a vault: fill in → review → sign with biometrics →
+ * upload for approval. With `from=<hash>` ("Propose again") the form starts
+ * with that closed proposal's payment, built on the vault's current state.
+ */
 export default function ProposePaymentScreen() {
-  const { vaultId } = useLocalSearchParams<{ vaultId: string }>();
+  const { vaultId, from } = useLocalSearchParams<{ vaultId: string; from?: string }>();
   const { colors } = useTheme();
   const { state: signer, unlock } = useSigner();
   const { names } = useVaultNames();
-  const { adoptSession } = useNotifications();
+  const { adoptSession, session } = useNotifications();
   const me = signer.status === "ready" ? signer.publicKey : "";
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [vault, setVault] = useState<AccountInfo | null>(null);
@@ -77,6 +94,7 @@ export default function ProposePaymentScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signerError, setSignerError] = useState<SignerKeyError | null>(null);
+  const [again, setAgain] = useState(false);
 
   const labels = { ...names, ...(me ? { [me]: "You" } : {}) };
 
@@ -89,35 +107,38 @@ export default function ProposePaymentScreen() {
     if (!account.signers.some((s) => s.key === me)) {
       return { phase: { kind: "unavailable", message: "Your key is not a signer of this vault." } };
     }
-    const pending = await loadPendingProposal(account, coordinator);
-    if (pending?.open) return { phase: { kind: "blocked", pending } };
+    // One open proposal per vault (v1), whoever proposed it.
+    const latest = await loadVaultProposal({ account, me, session, coordinator });
+    if (latest && isOpenPhase(latest.phase)) return { phase: { kind: "blocked", open: latest } };
     return { account };
-  }, [vaultId, me]);
+  }, [vaultId, me, session]);
 
+  // Load once on open. A session that appears later doesn't reload the form;
+  // the one-open-proposal check runs again right before signing anyway.
+  const started = useRef(false);
   useEffect(() => {
-    let active = true;
-    loadVault()
-      .then((result) => {
-        if (!active) return;
+    if (started.current) return;
+    started.current = true;
+    Promise.all([loadVault(), from ? loadDraftFrom(from, session) : Promise.resolve(null)])
+      .then(([result, previous]) => {
         if ("phase" in result) {
           setPhase(result.phase);
           return;
+        }
+        if (previous) {
+          setDraft(previous);
+          setAgain(true);
         }
         setVault(result.account);
         setPhase({ kind: "form" });
       })
       .catch(() => {
-        if (active) {
-          setPhase({
-            kind: "unavailable",
-            message: "Couldn't reach Stellar. Go back and try again.",
-          });
-        }
+        setPhase({
+          kind: "unavailable",
+          message: "Couldn't reach Stellar. Go back and try again.",
+        });
       });
-    return () => {
-      active = false;
-    };
-  }, [loadVault]);
+  }, [loadVault, from, session]);
 
   const update = (patch: Partial<PaymentDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -165,7 +186,7 @@ export default function ProposePaymentScreen() {
       const account = result.account;
       const tx = buildPaymentProposal({ vault: account, draft, usdc, network });
       // One prompt signs the payment and, if needed, the Cosignly sign-in.
-      const { result: signedXdr, session } = await unlockWithSession(
+      const { result: signedXdr, session: signedIn } = await unlockWithSession(
         me,
         unlock,
         `Sign: ${summaryTitle(phase)}`,
@@ -195,12 +216,19 @@ export default function ProposePaymentScreen() {
       // Uploaded first, then indexed: the index must never point at a proposal Refractor doesn't have.
       // If the API is down the payment still works; co-signers just aren't notified.
       let notified = false;
-      if (session) {
-        adoptSession(session);
-        notified = await indexProposal(session, signedXdr).then(
-          () => true,
-          () => false,
-        );
+      if (signedIn) {
+        adoptSession(signedIn);
+        try {
+          await indexProposal(signedIn, signedXdr);
+          notified = true;
+        } catch (e) {
+          if (e instanceof ApiRequestError && e.reason === "proposal_open" && e.hash) {
+            // Someone else proposed from this vault at the same moment and theirs counts.
+            await removeLocalProposal(account.id);
+            setPhase({ kind: "lost-race", theirs: e.hash });
+            return;
+          }
+        }
       }
       const progress = approvalProgress(toVault(account), status.signedBy);
       setPhase({
@@ -249,16 +277,44 @@ export default function ProposePaymentScreen() {
             <Banner
               tone="info"
               title="A payment is already waiting for approval"
-              message={`"${phase.pending.local.title}" needs to be approved or expire before this vault can propose another payment.`}
+              message={`"${phase.open.title}" needs to be approved or expire before this vault can propose another payment. A vault has one open proposal at a time, so the two can't conflict.`}
             />
             <Button
-              label="View on Refractor"
-              icon={ExternalLink}
+              label="Review it"
+              icon={ArrowRight}
               variant="secondary"
               fullWidth
-              onPress={() => void Linking.openURL(refractorTxUrl(phase.pending.local.hash))}
+              onPress={() =>
+                router.replace({ pathname: "/proposal/[hash]", params: { hash: phase.open.hash } })
+              }
             />
           </>
+        ) : null}
+
+        {phase.kind === "lost-race" ? (
+          <>
+            <Banner
+              tone="warning"
+              title="Another signer proposed a payment at the same time"
+              message="Their proposal is the one waiting for approval, so yours won't be sent. Approve theirs, or propose again once it's done."
+            />
+            <Button
+              label="Review their payment"
+              icon={ArrowRight}
+              fullWidth
+              onPress={() =>
+                router.replace({ pathname: "/proposal/[hash]", params: { hash: phase.theirs } })
+              }
+            />
+          </>
+        ) : null}
+
+        {phase.kind === "form" && again ? (
+          <Banner
+            tone="info"
+            title="Proposing again"
+            message="Same payment as before, built on the vault's current state. Check the details; the signers need to approve it again."
+          />
         ) : null}
 
         {phase.kind === "form" && vault ? (

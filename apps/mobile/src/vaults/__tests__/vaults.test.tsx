@@ -173,6 +173,40 @@ describe("Vault detail", () => {
     expect(screen.queryByRole("button", { name: "Propose payment" })).toBeNull();
   });
 
+  it("a stale proposal can be proposed again or dismissed", async () => {
+    const hash = "ef".repeat(32);
+    await saveLocalProposal({
+      vaultId: VAULT,
+      hash,
+      title: "Send 25 XLM to Sam",
+      // The vault already used this sequence number for another transaction.
+      sequence: vaultAccount.sequence,
+      createdAt: new Date().toISOString(),
+    });
+    // Not on the ledger: another transaction used the sequence number. (Before "/", which matches all.)
+    mockRoutes = { [`/transactions/${hash}`]: () => 404, ...mockRoutes };
+    jest.mocked(coordinator.getStatus).mockResolvedValue({
+      network: "testnet",
+      hash,
+      state: "collecting",
+      xdr: "",
+      signedBy: [ALEX],
+    });
+    await renderScreen(<VaultScreen />);
+    expect(await screen.findByText(/Can't be sent anymore/)).toBeTruthy();
+    expect(screen.getByText("Proposed by you")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Propose again" }));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/propose/[vaultId]",
+      params: { vaultId: VAULT, from: hash },
+    });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Dismiss" }));
+    expect(await screen.findByRole("button", { name: "Propose payment" })).toBeTruthy();
+    expect(screen.queryByText("Send 25 XLM to Sam")).toBeNull();
+  });
+
   it("explains a vault removed by a testnet reset", async () => {
     mockRoutes[`/accounts/${VAULT}`] = () => 404;
     mockRoutes[`/accounts/${VAULT}/operations`] = () => 404;

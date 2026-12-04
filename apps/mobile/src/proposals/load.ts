@@ -1,11 +1,15 @@
 import {
   decodeTransaction,
+  draftFromProposal,
   RefractorError,
   settleWithLedger,
   type AccountInfo,
   type CoordinatorStatus,
+  type PaymentDraft,
 } from "@cosignly/shared";
 
+import { getProposal } from "@/api/proposals";
+import type { ApiSession } from "@/api/session";
 import { coordinator, horizon, network, usdc } from "@/lib/stellar";
 
 export interface ProposalData {
@@ -34,4 +38,28 @@ export async function loadProposal(hash: string): Promise<ProposalData | null> {
     status = await settleWithLedger(status, vault.sequence, decoded.tx.sequence, horizon);
   }
   return { status, vault };
+}
+
+/**
+ * The form values to propose a closed payment again ("Propose again"), read
+ * from the coordinator or, if it no longer has it, the Cosignly API's copy.
+ * `null` when neither has it or it isn't a payment Cosignly can rebuild.
+ */
+export async function loadDraftFrom(
+  hash: string,
+  session: ApiSession | null,
+): Promise<PaymentDraft | null> {
+  let xdr: string | null = null;
+  try {
+    xdr = (await coordinator.getStatus({ network: network.id, hash })).xdr;
+  } catch {
+    if (session)
+      xdr = await getProposal(session, hash).then(
+        (p) => p.xdr,
+        () => null,
+      );
+  }
+  if (!xdr) return null;
+  const decoded = decodeTransaction(xdr, { network, usdc });
+  return decoded.ok ? draftFromProposal(decoded.tx) : null;
 }

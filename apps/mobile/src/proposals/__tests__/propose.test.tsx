@@ -10,7 +10,8 @@ import { ThemeProvider } from "@/theme";
 
 import vaultAccountFixture from "../../../../../packages/shared/src/horizon/__fixtures__/vault-account.json";
 import setupAccount from "../../../../../packages/shared/src/vault/__fixtures__/setup-account.json";
-import { fakeApi, noNetwork } from "@/api/__tests__/fakeApi";
+import { apiProposal, fakeApi, noNetwork } from "@/api/__tests__/fakeApi";
+import { router } from "expo-router";
 
 import { loadLocalProposal, saveLocalProposal } from "../store";
 
@@ -41,12 +42,19 @@ jest.mock("@/lib/stellar", () => {
     coordinator: { propose: jest.fn(), getStatus: jest.fn(), addSignature: jest.fn() },
   };
 });
+let mockFrom: string | undefined;
 jest.mock("expo-router", () => ({
-  router: { back: jest.fn() },
+  router: { back: jest.fn(), replace: jest.fn() },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => ({
     vaultId: "GDQMJCBAHXJPIPXGIZH63TYOAFOZW3GO3IVWN6STSAWU2BV7YRTNZQA6",
+    ...(mockFrom ? { from: mockFrom } : {}),
   }),
+}));
+// Signed in already (null: the screen signs in with the payment's prompt).
+let mockSession: { token: string; signer: string; expiresAt: number } | null = null;
+jest.mock("@/notifications", () => ({
+  useNotifications: () => ({ session: mockSession, adoptSession: jest.fn() }),
 }));
 jest.mock("expo-clipboard", () => ({ getStringAsync: jest.fn(), setStringAsync: jest.fn() }));
 jest.mock("expo-linking", () => ({ openURL: jest.fn() }));
@@ -82,6 +90,8 @@ async function fill(amount: string, destination = RECIPIENT) {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockFrom = undefined;
+  mockSession = null;
   noNetwork();
   await AsyncStorage.clear();
   // A key that is one of the vault's signers. The signature itself isn't checked here.
@@ -182,6 +192,83 @@ describe("Propose payment", () => {
     await renderScreen();
     expect(await screen.findByText("A payment is already waiting for approval")).toBeTruthy();
     expect(screen.queryByLabelText("Recipient")).toBeNull();
+  });
+
+  it("another signer's open proposal (from the Cosignly API) blocks a new one", async () => {
+    mockSession = { token: "session-token", signer: ALEX, expiresAt: 9e9 };
+    const api = fakeApi();
+    const theirs = "ef".repeat(32);
+    api.proposalsByVault[VAULT] = [
+      apiProposal({
+        hash: theirs,
+        vaultId: VAULT,
+        proposer: "GDGKPPMM5BORTIJLY2IC2OCU33OACYDRHMOUJAFRXHY4GTYOJD2QT4CY",
+        title: "Send 5 XLM to Alex",
+        sequence: (BigInt(setupAccount.sequence) + 1n).toString(),
+      }),
+    ];
+    await renderScreen();
+    expect(await screen.findByText("A payment is already waiting for approval")).toBeTruthy();
+    expect(screen.getByText(/"Send 5 XLM to Alex" needs to be approved/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Review it" }));
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: "/proposal/[hash]",
+      params: { hash: theirs },
+    });
+  });
+
+  it("proposes the same payment again from a closed proposal", async () => {
+    // A stale proposal built on an older sequence number, uploaded to Refractor.
+    const shared = jest.requireActual("@cosignly/shared");
+    const older = { ...shared.toAccountInfo(setupAccount), sequence: "1" };
+    const old = shared.buildPaymentProposal({
+      vault: older,
+      draft: { asset: "XLM", destination: RECIPIENT, amount: "12.5", memo: "Rent March" },
+      usdc: shared.getUsdc("testnet"),
+      network: shared.getNetworkConfig(),
+    });
+    mockFrom = "ab".repeat(32);
+    jest.mocked(coordinator.getStatus).mockResolvedValueOnce({
+      network: "testnet",
+      hash: mockFrom,
+      state: "collecting",
+      xdr: old.toXDR(),
+      signedBy: [],
+    });
+    await renderScreen();
+    expect(await screen.findByText("Proposing again")).toBeTruthy();
+    expect(screen.getByLabelText("Recipient").props.value).toBe(RECIPIENT);
+    expect(screen.getByLabelText("Amount (XLM)").props.value).toBe("12.5");
+    expect(screen.getByLabelText("Note (optional)").props.value).toBe("Rent March");
+
+    await fireEvent.press(screen.getByRole("button", { name: "Review" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Sign and propose" }));
+    expect(await screen.findByText("Payment proposed")).toBeTruthy();
+    // Built on the vault's current sequence number, not the old one.
+    expect(await loadLocalProposal(VAULT)).toMatchObject({
+      sequence: (BigInt(setupAccount.sequence) + 1n).toString(),
+    });
+  });
+
+  it("says so when another signer's proposal was indexed at the same moment", async () => {
+    const api = fakeApi();
+    const theirs = "ef".repeat(32);
+    api.indexResponse = {
+      status: 409,
+      body: { error: { code: "conflict", reason: "proposal_open", hash: theirs } },
+    };
+    await renderScreen();
+    await fill("25");
+    await fireEvent.press(await screen.findByRole("button", { name: "Sign and propose" }));
+    expect(
+      await screen.findByText("Another signer proposed a payment at the same time"),
+    ).toBeTruthy();
+    expect(await loadLocalProposal(VAULT)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Review their payment" }));
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: "/proposal/[hash]",
+      params: { hash: theirs },
+    });
   });
 
   it("a cancelled biometric prompt uploads nothing", async () => {
