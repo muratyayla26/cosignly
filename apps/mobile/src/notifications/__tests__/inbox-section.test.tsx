@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 
@@ -26,6 +26,7 @@ function state(overrides: Partial<NotificationsState>): NotificationsState {
     registered: false,
     optedOut: false,
     cardDismissed: false,
+    received: 0,
     enable: jest.fn(async () => "on" as const),
     disable: jest.fn(),
     askOnce: jest.fn(),
@@ -92,4 +93,41 @@ it.each([
   await renderSection();
   expect(screen.queryByText("Get notified when a payment needs you")).toBeNull();
   expect(screen.queryByText("Notifications are off")).toBeNull();
+});
+
+it("reloads the list when Home is refreshed, so a sent payment leaves it", async () => {
+  const api = fakeApi();
+  const hash = "ab".repeat(32);
+  api.proposalsByVault[VAULT] = [
+    apiProposal({ hash, vaultId: VAULT, title: "Send 500 USDC to Alex" }),
+  ];
+  jest.mocked(useNotifications).mockReturnValue(state({ session, registered: true }));
+  const ui = (refreshKey: number) => (
+    <ThemeProvider initialPreference="light">
+      <InboxSection vaultIds={[VAULT]} names={{}} refreshKey={refreshKey} />
+    </ThemeProvider>
+  );
+  const view = await render(ui(0));
+  expect(await screen.findByText("Send 500 USDC to Alex")).toBeTruthy();
+
+  api.proposalsByVault[VAULT] = [apiProposal({ hash, vaultId: VAULT, status: "executed" })];
+  await view.rerender(ui(1));
+  await waitFor(() => expect(screen.queryByText("Send 500 USDC to Alex")).toBeNull());
+});
+
+it("reloads the list when a notification arrives while the app is open", async () => {
+  const api = fakeApi();
+  api.proposalsByVault[VAULT] = [];
+  jest.mocked(useNotifications).mockReturnValue(state({ session, registered: true }));
+  const view = await renderSection();
+  await waitFor(() => expect(api.calls).toHaveLength(1));
+
+  api.proposalsByVault[VAULT] = [apiProposal({ vaultId: VAULT, title: "Send 5 XLM to Sam" })];
+  jest.mocked(useNotifications).mockReturnValue(state({ session, registered: true, received: 1 }));
+  await view.rerender(
+    <ThemeProvider initialPreference="light">
+      <InboxSection vaultIds={[VAULT]} names={{ [VAULT]: "Team Vault" }} />
+    </ThemeProvider>,
+  );
+  expect(await screen.findByText("Send 5 XLM to Sam")).toBeTruthy();
 });
