@@ -1,7 +1,7 @@
 import { cryptoSelfCheck } from "@cosignly/shared";
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { Link2, Palette, Plus, QrCode as QrCodeIcon, Settings } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -41,11 +41,16 @@ function VaultList({ publicKey }: { publicKey: string }) {
   const vaults = useRemoteData(load);
   const { names } = useVaultNames();
   // Reload when coming back to Home (e.g. after creating a vault); the first focus is the initial load.
+  // The approvals list above the vaults reloads with it.
+  const [refreshKey, setRefreshKey] = useState(0);
   const focused = useRef(false);
   const { reload } = vaults;
   useFocusEffect(
     useCallback(() => {
-      if (focused.current) void reload();
+      if (focused.current) {
+        void reload();
+        setRefreshKey((k) => k + 1);
+      }
       focused.current = true;
     }, [reload]),
   );
@@ -60,6 +65,7 @@ function VaultList({ publicKey }: { publicKey: string }) {
   const onRefresh = () => {
     void net.refresh();
     void vaults.refresh();
+    setRefreshKey((k) => k + 1);
   };
 
   return (
@@ -118,6 +124,7 @@ function VaultList({ publicKey }: { publicKey: string }) {
           <InboxSection
             vaultIds={vaults.state.data.map(({ vault }) => vault.accountId)}
             names={names}
+            refreshKey={refreshKey}
           />
         ) : null}
 

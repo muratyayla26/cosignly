@@ -1,6 +1,8 @@
 import {
   addSignatureToEnvelope,
+  canProposeAgain,
   decodeTransaction,
+  draftFromProposal,
   explorerTransactionUrl,
   formatAmount,
   proposalShareMessage,
@@ -228,7 +230,21 @@ function ProposalBody({
         {tx.title}
       </Text>
 
-      <PhaseBanner phase={review.phase} status={status} tx={tx} vaultId={vault.id} hash={hash} />
+      <PhaseBanner phase={review.phase} status={status} tx={tx} hash={hash} />
+      {review.isSigner && canProposeAgain(review.phase) && draftFromProposal(tx) ? (
+        <Button
+          label="Propose again"
+          icon={Send}
+          fullWidth
+          accessibilityHint="Opens a new proposal with the same payment"
+          onPress={() =>
+            router.push({
+              pathname: "/propose/[vaultId]",
+              params: { vaultId: vault.id, from: hash },
+            })
+          }
+        />
+      ) : null}
 
       <Card>
         {tx.operations.length > 1 || tx.operations[0]?.lines.length
@@ -304,13 +320,11 @@ function PhaseBanner({
   phase,
   status,
   tx,
-  vaultId,
   hash,
 }: {
   phase: ProposalReview["phase"];
   status: CoordinatorStatus;
   tx: DecodedTransaction;
-  vaultId: string;
   hash: string;
 }) {
   switch (phase) {
@@ -350,25 +364,16 @@ function PhaseBanner({
         <Banner
           tone="warning"
           title="Expired"
-          message="Not enough signers approved in time. Nothing was sent."
+          message="Not enough signers approved in time. Nothing was sent. Propose it again if it's still needed."
         />
       );
     case "stale":
       return (
-        <>
-          <Banner
-            tone="warning"
-            title="This payment can't be sent anymore"
-            message="Another transaction from this vault went first. Nothing from this proposal was sent. Propose it again if it's still needed."
-          />
-          <Button
-            label="Propose again"
-            icon={Send}
-            variant="secondary"
-            fullWidth
-            onPress={() => router.push({ pathname: "/propose/[vaultId]", params: { vaultId } })}
-          />
-        </>
+        <Banner
+          tone="warning"
+          title="This payment can't be sent anymore"
+          message="Another transaction from this vault went first. Nothing from this proposal was sent. Propose it again if it's still needed."
+        />
       );
   }
 }

@@ -188,6 +188,11 @@ describe("syncing a proposal", () => {
       .bind(hash)
       .first<{ error: string }>();
     expect(row?.error).toBe("Tx error: txInsufficientFee");
+    expect(net.pushes.map((p) => p.to).sort()).toEqual([devices.alex, devices.sam].sort());
+    expect(net.pushes[0]).toMatchObject({
+      title: "Payment failed",
+      data: { kind: "failed", hash },
+    });
   });
 
   it("marks it failed when Stellar applied it but the payment failed", async () => {
@@ -201,12 +206,26 @@ describe("syncing a proposal", () => {
     const account = net.accounts.get(t.vault);
     if (account) net.accounts.set(t.vault, { ...account, sequence: "1001" });
     expect(await syncProposal(env, hash, syncDeps(env))).toBe("stale");
+    expect(net.pushes.map((p) => p.to).sort()).toEqual([devices.alex, devices.sam].sort());
+    expect(net.pushes[0]).toMatchObject({
+      title: "Proposal can't be sent",
+      body: expect.stringMatching(/^Send 25 XLM to /),
+      data: { kind: "stale", hash, url: `cosignly://proposal/${hash}` },
+    });
   });
 
   it("marks it expired after its max time", async () => {
     const hash = await propose();
     await env.DB.prepare("UPDATE proposals SET expires_at = 1 WHERE tx_hash = ?").bind(hash).run();
     expect(await syncProposal(env, hash, syncDeps(env))).toBe("expired");
+    expect(net.pushes).toHaveLength(2);
+    expect(net.pushes[0]).toMatchObject({ title: "Proposal expired", data: { kind: "expired" } });
+  });
+
+  it("sends nothing while it is still collecting approvals", async () => {
+    const hash = await propose();
+    expect(await syncProposal(env, hash, syncDeps(env))).toBe("pending");
+    expect(net.pushes).toHaveLength(0);
   });
 
   it("leaves closed proposals alone", async () => {

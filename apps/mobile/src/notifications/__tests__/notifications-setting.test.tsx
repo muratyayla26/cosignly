@@ -16,6 +16,7 @@ function state(overrides: Partial<NotificationsState>): NotificationsState {
     registered: false,
     optedOut: false,
     cardDismissed: false,
+    received: 0,
     enable: jest.fn(async () => "on" as const),
     disable: jest.fn(async () => undefined),
     askOnce: jest.fn(),

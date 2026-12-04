@@ -19,7 +19,9 @@ jest.mock("@/signer", () => ({
 }));
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
-jest.mock("expo-notifications", () => ({}));
+jest.mock("expo-notifications", () => ({
+  addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+}));
 
 let mockStoredSession: typeof session | null = null;
 jest.mock("@/api/session", () => ({

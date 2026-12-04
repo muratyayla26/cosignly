@@ -25,6 +25,7 @@ export * from "./coordinator/refractor";
 export * from "./proposal/payment";
 export * from "./proposal/link";
 export * from "./proposal/review";
+export * from "./proposal/lifecycle";
 export * from "./tx/sign";
 export * from "./auth";
 export * from "./api/types";

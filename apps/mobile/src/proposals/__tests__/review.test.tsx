@@ -206,6 +206,9 @@ describe("Review and approve", () => {
     await renderScreen();
     expect(await screen.findByText(title)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    // Nothing was sent, so the same payment can be proposed again.
+    const again = screen.queryByRole("button", { name: "Propose again" });
+    expect(again !== null).toBe(s.state !== "submitted");
   });
 
   it("stale: another transaction used the sequence number", async () => {
@@ -215,7 +218,7 @@ describe("Review and approve", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Propose again" }));
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/propose/[vaultId]",
-      params: { vaultId: VAULT },
+      params: { vaultId: VAULT, from: HASH },
     });
   });
 

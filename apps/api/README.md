@@ -25,7 +25,9 @@ Public URL: https://cosignly-api.murat-yayla-26.workers.dev/health
 
 **Cron (every minute):** syncs up to 10 open proposals, checks Expo push receipts, deletes expired sign-in data.
 
-**Push notifications** (Expo Push Service): "Approval needed" goes to signers who haven't signed yet when a proposal is indexed. "Payment sent" goes to every signer when Stellar has the transaction. Each one carries the proposal hash and `cosignly://proposal/<hash>`. Tokens Expo reports as `DeviceNotRegistered` (on the ticket, or in the receipt 15 minutes later) are deleted.
+**Proposal lifecycle** (`src/lifecycle.ts`): `pending → submitted → executed`, or it closes as `failed` (rejected), `expired` (max time passed) or `stale` (another transaction from the vault used its sequence number). A vault has one open (`pending` / `submitted`) proposal at a time; a new one is refused with `409 proposal_open` unless the open one has in fact closed, which is then recorded first. Every change is a compare-and-set, so each notification goes out once.
+
+**Push notifications** (Expo Push Service): "Approval needed" goes to signers who haven't signed yet when a proposal is indexed. When a proposal closes, every signer gets "Payment sent", "Payment failed", "Proposal expired" or "Proposal can't be sent". Each one carries the proposal hash and `cosignly://proposal/<hash>`. Tokens Expo reports as `DeviceNotRegistered` (on the ticket, or in the receipt 15 minutes later) are deleted.
 
 Request and response types are in `packages/shared/src/api/types.ts`. What `POST /proposals` checks, and the `error.reason` codes for refusals, are in [ADR 0005](../../docs/decisions/0005-proposal-index-checks.md).
 

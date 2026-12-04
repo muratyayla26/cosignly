@@ -21,7 +21,8 @@ const MAX_RECEIPTS_PER_REQUEST = 1000;
 const RECEIPT_DELAY_SECONDS = 15 * 60;
 const RECEIPT_MAX_AGE_SECONDS = 24 * 60 * 60;
 
-export type NotificationKind = "approval_needed" | "executed";
+/** What happened; the app opens the proposal for every kind. */
+export type NotificationKind = "approval_needed" | "executed" | "failed" | "expired" | "stale";
 
 export interface Notification {
   kind: NotificationKind;

@@ -24,17 +24,28 @@ import { useTurnOn } from "./useTurnOn";
 export function InboxSection({
   vaultIds,
   names,
+  refreshKey = 0,
 }: {
   vaultIds: readonly string[];
   names: Readonly<Record<string, string>>;
+  /** Changes when Home is refreshed or regains focus, to reload the list. */
+  refreshKey?: number;
 }) {
-  const { session, registered, optedOut, cardDismissed } = useNotifications();
+  const { session, registered, optedOut, cardDismissed, received } = useNotifications();
   // Turned off in Settings on purpose: don't ask again here.
   const showCard = !registered && !optedOut && !cardDismissed;
   return (
     <>
       {showCard ? <NotificationsCard /> : null}
-      {session ? <Inbox session={session} vaultIds={vaultIds} names={names} /> : null}
+      {session ? (
+        <Inbox
+          session={session}
+          vaultIds={vaultIds}
+          names={names}
+          // A "Payment sent" or "Approval needed" changes what's waiting.
+          reloadKey={`${refreshKey}:${received}`}
+        />
+      ) : null}
     </>
   );
 }
@@ -43,18 +54,22 @@ function Inbox({
   session,
   vaultIds,
   names,
+  reloadKey,
 }: {
   session: ApiSession;
   vaultIds: readonly string[];
   names: Readonly<Record<string, string>>;
+  reloadKey: string;
 }) {
-  // Reload only when the session or the vault list really changes, not on every render.
+  // Reload when the session, the vault list or `reloadKey` changes, not on every render.
+  // (A new `load` reloads and keeps showing the last list meanwhile.)
   const { token, signer, expiresAt } = session;
   const key = vaultIds.join(",");
   const load = useCallback(
     (signal: AbortSignal) =>
       loadInbox({ token, signer, expiresAt }, key ? key.split(",") : [], signal),
-    [token, signer, expiresAt, key],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloadKey only triggers a reload
+    [token, signer, expiresAt, key, reloadKey],
   );
   const inbox = useRemoteData(load);
   if (inbox.state.kind !== "ready" || inbox.state.data.length === 0) return null;

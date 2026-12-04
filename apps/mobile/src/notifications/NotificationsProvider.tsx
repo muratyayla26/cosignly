@@ -60,6 +60,8 @@ export interface NotificationsState {
   optedOut: boolean;
   /** The home card was closed. */
   cardDismissed: boolean;
+  /** Notifications received while the app was open; lists that show proposals reload when it changes. */
+  received: number;
   /** Asks for permission, signs in (biometric prompt) and registers. */
   enable: () => Promise<EnableResult>;
   /** Turns notifications off for this phone (Settings switch). */
@@ -87,6 +89,7 @@ const inert: NotificationsState = {
   registered: false,
   optedOut: false,
   cardDismissed: false,
+  received: 0,
   enable: async () => "failed",
   disable: async () => undefined,
   askOnce: async () => undefined,
@@ -105,6 +108,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<ApiSession | null>(null);
   const [registered, setRegistered] = useState(false);
   const [prefs, setPrefs] = useState<PushPrefs | null>(null);
+  const [received, setReceived] = useState(0);
+  useEffect(() => {
+    const sub = Notifications.addNotificationReceivedListener(() => setReceived((n) => n + 1));
+    return () => sub.remove();
+  }, []);
   // Bumped by every action that sets state, so a background read started before it can't undo it.
   const generation = useRef(0);
 
@@ -250,6 +258,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       optedOut: prefs?.optedOut ?? false,
       // Hidden until the stored choice is known, so a closed card doesn't flash on launch.
       cardDismissed: prefs?.cardDismissed ?? true,
+      received,
       enable,
       disable,
       askOnce,
@@ -263,6 +272,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       session,
       registered,
       prefs,
+      received,
       enable,
       disable,
       askOnce,
