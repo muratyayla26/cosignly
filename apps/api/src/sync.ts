@@ -10,9 +10,9 @@ import {
 } from "@cosignly/shared";
 
 import { nowSeconds } from "./auth";
+import { moveProposal, type StatusChange } from "./lifecycle";
 import { log, short } from "./log";
 import { settledStatus, type ProposalRow } from "./proposals";
-import { notifySigners } from "./push";
 import { horizonFor, saveVault } from "./vaults";
 
 /**
@@ -23,8 +23,8 @@ import { horizonFor, saveVault } from "./vaults";
  * - `POST /proposals/:hash/sync`, called by the app right after it approves;
  * - `POST /refractor/callback`, if a proposal was uploaded with a callback URL
  *   (the app doesn't set one; see `docs/decisions/0006-...`).
- * Status changes are written with a compare-and-set, so a notification is sent
- * once even when two triggers race.
+ * Status changes go through `moveProposal()` (`lifecycle.ts`), so a
+ * notification is sent once even when two triggers race.
  */
 
 export interface SyncDeps {
@@ -41,13 +41,8 @@ const OPEN = new Set<ApiProposalStatus>(OPEN_PROPOSAL_STATUSES);
 /** Open proposals checked per cron run. Each costs up to 3 outbound requests (Free plan: 50 per run). */
 export const CRON_BATCH = 10;
 
-interface Evaluation {
-  status: ApiProposalStatus;
-  error?: string;
-}
-
 /** Where an open proposal stands now. Stellar decides first, then the coordinator. */
-async function evaluate(env: Env, row: ProposalRow, deps: SyncDeps): Promise<Evaluation> {
+async function evaluate(env: Env, row: ProposalRow, deps: SyncDeps): Promise<StatusChange> {
   const account = await deps.horizon.getAccount(row.vault_id);
   if (account === null) {
     // The vault is gone (testnet reset). Nothing can be sent any more.
@@ -105,40 +100,14 @@ export async function syncProposal(
     return row.status;
   }
 
-  const update = await env.DB.prepare(
-    `UPDATE proposals SET status = ?, error = ?, updated_at = ?, checked_at = ?
-     WHERE tx_hash = ? AND status = ?`,
-  )
-    .bind(next.status, next.error ?? null, deps.now, deps.now, hash, row.status)
-    .run();
-  if ((update.meta.changes ?? 0) === 0) {
+  if (!(await moveProposal(env, row, next, deps.now))) {
     // Another trigger moved it first and sent the notification.
     const current = await env.DB.prepare("SELECT status FROM proposals WHERE tx_hash = ?")
       .bind(hash)
       .first<{ status: ApiProposalStatus }>();
     return current?.status ?? null;
   }
-
-  log("proposal.status", { hash: short(hash), from: row.status, to: next.status });
-  if (next.status === "executed") {
-    const summary = JSON.parse(row.summary_json) as { title: string };
-    await notifySigners(env, await vaultSigners(env, row.vault_id), {
-      kind: "executed",
-      title: "Payment sent",
-      body: summary.title,
-      hash,
-    });
-  }
   return next.status;
-}
-
-export async function vaultSigners(env: Env, vaultId: string): Promise<string[]> {
-  const vault = await env.DB.prepare("SELECT signers_json FROM vaults WHERE account_id = ?")
-    .bind(vaultId)
-    .first<{ signers_json: string }>();
-  if (vault === null) return [];
-  const signers = JSON.parse(vault.signers_json) as { key: string; weight: number }[];
-  return signers.filter((s) => s.weight > 0).map((s) => s.key);
 }
 
 /**

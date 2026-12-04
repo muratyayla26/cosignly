@@ -14,6 +14,7 @@ import { StrKey } from "@stellar/stellar-sdk/base";
 
 import { nowSeconds, type Session } from "./auth";
 import { ApiError, readJsonObject, requireString, type ErrorCode } from "./http";
+import { moveProposal } from "./lifecycle";
 import { log, short } from "./log";
 import { notifySigners } from "./push";
 import { signedBy } from "./signatures";
@@ -90,7 +91,7 @@ export async function findByHash(env: Env, hash: string): Promise<ProposalRow | 
  * Whether an open proposal is really still open. If the vault's sequence has
  * reached it, it was either applied (look it up by hash) or another transaction
  * went first (stale). Otherwise it may have expired. `null` = still open.
- * W3.3's cron runs the same check for every open proposal.
+ * The sync (`sync.ts`) runs the same check for every open proposal.
  */
 export async function settledStatus(
   row: Pick<ProposalRow, "tx_hash" | "sequence" | "expires_at">,
@@ -104,13 +105,6 @@ export async function settledStatus(
     return onLedger.successful ? "executed" : "failed";
   }
   return row.expires_at <= now ? "expired" : null;
-}
-
-async function setStatus(env: Env, hash: string, status: ApiProposalStatus): Promise<void> {
-  await env.DB.prepare("UPDATE proposals SET status = ?, updated_at = ? WHERE tx_hash = ?")
-    .bind(status, nowSeconds(), hash)
-    .run();
-  log("proposal.status", { hash: short(hash), status });
 }
 
 /** `POST /proposals` — `{ xdr }`, signed by the caller. 201 when indexed, 200 if already indexed. */
@@ -202,7 +196,8 @@ export async function createProposal(
         },
       );
     }
-    await setStatus(env, open.tx_hash, settled);
+    // The old one closed without anyone noticing yet: record it (and tell the signers).
+    await moveProposal(env, open, { status: settled }, now);
   }
 
   const summary: ProposalSummary = {
