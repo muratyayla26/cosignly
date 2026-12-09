@@ -12,7 +12,10 @@
     "ios": {
       "bundleIdentifier": "com.muratyayla.cosignly",
       "appleTeamId": "LB743V5W75",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.muratyayla.cosignly",
