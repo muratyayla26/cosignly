@@ -67,6 +67,7 @@ function RootStack() {
         <Stack.Screen name="index" options={{ title: "Cosignly", headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
         <Stack.Screen name="vault/[id]" options={{ title: "Vault" }} />
+        <Stack.Screen name="history/[vaultId]" options={{ title: "Activity" }} />
         <Stack.Screen name="vault-setup" options={{ headerShown: false }} />
         <Stack.Screen name="propose/[vaultId]" options={{ title: "Propose payment" }} />
         <Stack.Screen name="proposal/[hash]" options={{ title: "Payment" }} />

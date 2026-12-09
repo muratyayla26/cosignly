@@ -2,37 +2,16 @@ import {
   assetCode,
   canProposeAgain,
   explorerAccountUrl,
-  explorerTransactionUrl,
   formatAmount,
   isOpenPhase,
   truncateAddress,
   xlmReserve,
-  type ActivityKind,
-  type VaultActivity,
 } from "@cosignly/shared";
 import * as Linking from "expo-linking";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronRight,
-  CircleDot,
-  ExternalLink,
-  KeyRound,
-  Plus,
-  Send,
-  ShieldCheck,
-  type LucideIcon,
-} from "lucide-react-native";
+import { ChevronRight, ExternalLink, History, RotateCw, Send } from "lucide-react-native";
 import { useCallback, useRef, type ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import {
   AddressChip,
@@ -40,7 +19,6 @@ import {
   Banner,
   Button,
   Card,
-  Icon,
   Text,
   QuorumProgress,
   ThresholdSummary,
@@ -51,7 +29,8 @@ import { dismissProposal, loadVaultProposal, type VaultProposal } from "@/propos
 import { timeAgo } from "@/lib/time";
 import { useRemoteData } from "@/lib/useRemoteData";
 import { useSigner } from "@/signer";
-import { minTouchTarget, screenPadding, space, useTheme, type ColorToken } from "@/theme";
+import { screenPadding, space, useTheme } from "@/theme";
+import { ActivityRow } from "@/vaults/ActivityRow";
 import { loadVaultDetail, sortedBalances, vaultTitle, type VaultDetail } from "@/vaults/data";
 import { useVaultNames } from "@/vaults/names";
 
@@ -90,7 +69,12 @@ export default function VaultScreen() {
         <ActivityIndicator color={colors.primary} style={styles.loading} />
       ) : null}
       {detail.state.kind === "error" ? (
-        <Banner tone="warning" title="Couldn't load this vault" message="Pull down to try again." />
+        <Banner
+          tone="warning"
+          title="Couldn't load this vault"
+          message="Check your connection and try again."
+          action={{ label: "Try again", icon: RotateCw, onPress: () => void detail.refresh() }}
+        />
       ) : null}
       {detail.state.kind === "ready" && detail.state.data === null ? (
         <Banner
@@ -105,7 +89,8 @@ export default function VaultScreen() {
             <Banner
               tone="warning"
               title="Showing saved results"
-              message="The latest update failed. Pull down to try again."
+              message="The latest update failed."
+              action={{ label: "Try again", icon: RotateCw, onPress: () => void detail.refresh() }}
             />
           ) : null}
           <VaultBody data={detail.state.data} />
@@ -213,6 +198,19 @@ function VaultBody({ data }: { data: VaultDetail }) {
           ) : (
             activity.map((a) => <ActivityRow key={a.id} item={a} me={me} />)
           )}
+          {data.moreActivity ? (
+            <Button
+              label="See all activity"
+              icon={History}
+              variant="ghost"
+              onPress={() =>
+                router.push({
+                  pathname: "/history/[vaultId]",
+                  params: { vaultId: vault.accountId },
+                })
+              }
+            />
+          ) : null}
         </Card>
       </Section>
 
@@ -308,47 +306,6 @@ function ProposalCard({
   );
 }
 
-const activityIcon: Record<ActivityKind, { icon: LucideIcon; color: ColorToken }> = {
-  received: { icon: ArrowDownLeft, color: "success" },
-  sent: { icon: ArrowUpRight, color: "text" },
-  created: { icon: Plus, color: "primary" },
-  "asset-added": { icon: Plus, color: "primary" },
-  "asset-removed": { icon: CircleDot, color: "textMuted" },
-  "signers-changed": { icon: KeyRound, color: "primary" },
-  "rules-changed": { icon: ShieldCheck, color: "primary" },
-  merged: { icon: ArrowUpRight, color: "warning" },
-  other: { icon: CircleDot, color: "warning" },
-};
-
-function ActivityRow({ item, me }: { item: VaultActivity; me: string | null }) {
-  const { icon, color } = activityIcon[item.kind];
-  const who =
-    item.counterparty === undefined
-      ? null
-      : item.counterparty === me
-        ? "You"
-        : `${item.counterparty.slice(0, 4)}…${item.counterparty.slice(-4)}`;
-
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`${item.title}${who ? `, ${who}` : ""}, ${timeAgo(item.createdAt)}`}
-      accessibilityHint="Opens the transaction on stellar.expert"
-      onPress={() => void Linking.openURL(explorerTransactionUrl(network, item.transactionHash))}
-      style={({ pressed }) => [styles.activityRow, { opacity: pressed ? 0.7 : 1 }]}
-    >
-      <Icon icon={icon} color={color} />
-      <View style={styles.activityText}>
-        <Text variant="body">{item.title}</Text>
-        <Text variant="caption" color="textMuted">
-          {[who, timeAgo(item.createdAt)].filter(Boolean).join(" · ")}
-        </Text>
-      </View>
-      <Icon icon={ExternalLink} color="textMuted" />
-    </Pressable>
-  );
-}
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
@@ -364,18 +321,18 @@ const styles = StyleSheet.create({
   content: { padding: screenPadding, gap: space.xl, paddingBottom: space.huge },
   loading: { paddingVertical: space.xl },
   section: { gap: space.xs },
-  between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  // Wraps instead of overflowing at large text sizes (Dynamic Type).
+  between: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "center",
+    columnGap: space.md,
+  },
   signerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: space.xs,
   },
-  activityRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    minHeight: minTouchTarget,
-  },
-  activityText: { flex: 1, gap: 2 },
 });

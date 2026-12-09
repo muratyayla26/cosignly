@@ -101,7 +101,7 @@ export default function SettingsScreen() {
               message="It unlocked and matches your public address."
             />
           ) : null}
-          {result?.kind === "error" ? <SignerErrorBanner error={result.error} /> : null}
+          {result?.kind === "error" ? <SignerErrorBanner error={result.error} inSettings /> : null}
         </Card>
       </Section>
 

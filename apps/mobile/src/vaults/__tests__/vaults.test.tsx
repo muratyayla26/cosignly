@@ -109,6 +109,18 @@ describe("Home (vault list)", () => {
     expect(await screen.findByText("Can't reach Stellar Testnet")).toBeTruthy();
   });
 
+  it("tries again from the error card, without a pull gesture (screen readers)", async () => {
+    const routes = mockRoutes;
+    mockRoutes = {};
+    await renderScreen(<HomeScreen />);
+    await screen.findByText("Couldn't load your vaults");
+    mockRoutes = routes;
+    const [tryAgain] = screen.getAllByText("Try again");
+    if (tryAgain) await fireEvent.press(tryAgain);
+    expect(await screen.findByText("Vault GDDT…NLOL")).toBeTruthy();
+    expect(screen.queryByText("Couldn't load your vaults")).toBeNull();
+  });
+
   it("reloads when the app returns to the foreground; a failed reload keeps the last results", async () => {
     const listeners: ((state: string) => void)[] = [];
     jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
@@ -205,6 +217,15 @@ describe("Vault detail", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Dismiss" }));
     expect(await screen.findByRole("button", { name: "Propose payment" })).toBeTruthy();
     expect(screen.queryByText("Send 25 XLM to Sam")).toBeNull();
+  });
+
+  it("shows the latest activity and links to the full history", async () => {
+    await renderScreen(<VaultScreen />);
+    await fireEvent.press(await screen.findByText("See all activity"));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/history/[vaultId]",
+      params: { vaultId: VAULT },
+    });
   });
 
   it("explains a vault removed by a testnet reset", async () => {

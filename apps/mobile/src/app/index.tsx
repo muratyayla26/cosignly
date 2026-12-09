@@ -1,6 +1,13 @@
 import { cryptoSelfCheck } from "@cosignly/shared";
 import { Redirect, router, useFocusEffect } from "expo-router";
-import { Link2, Palette, Plus, QrCode as QrCodeIcon, Settings } from "lucide-react-native";
+import {
+  Link2,
+  Palette,
+  Plus,
+  QrCode as QrCodeIcon,
+  RotateCw,
+  Settings,
+} from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -102,7 +109,8 @@ function VaultList({ publicKey }: { publicKey: string }) {
           <Banner
             tone="warning"
             title={`Can't reach Stellar ${network.label}`}
-            message="Check your internet connection and pull down to try again."
+            message="Check your internet connection."
+            action={{ label: "Try again", icon: RotateCw, onPress: onRefresh }}
           />
         ) : null}
         {net.state.kind === "wrong-network" ? (
@@ -145,7 +153,8 @@ function VaultList({ publicKey }: { publicKey: string }) {
           <Banner
             tone="warning"
             title="Couldn't load your vaults"
-            message="Pull down to try again."
+            message="Check your connection and try again."
+            action={{ label: "Try again", icon: RotateCw, onPress: onRefresh }}
           />
         ) : null}
 
@@ -155,7 +164,8 @@ function VaultList({ publicKey }: { publicKey: string }) {
               <Banner
                 tone="warning"
                 title="Showing saved results"
-                message="The latest update failed. Pull down to try again."
+                message="The latest update failed."
+                action={{ label: "Try again", icon: RotateCw, onPress: onRefresh }}
               />
             ) : null}
             {vaults.state.data.length === 0 ? (
