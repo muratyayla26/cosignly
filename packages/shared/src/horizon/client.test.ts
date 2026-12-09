@@ -252,6 +252,39 @@ describe("getActivity", () => {
   });
 });
 
+describe("getActivityPage", () => {
+  const records = vaultOperations._embedded.records;
+
+  it("returns a cursor to the next, older page when the page is full", async () => {
+    const fetch = mockFetch(json(vaultOperations));
+    const page = await createHorizonClient({ network: TESTNET, fetch }).getActivityPage(VAULT, {
+      limit: records.length,
+    });
+    expect(page.items).toHaveLength(records.length);
+    expect(page.cursor).toBe(records.at(-1)?.paging_token);
+  });
+
+  it("passes the cursor and stops on a short page, even though Horizon still links a next page", async () => {
+    const fetch = mockFetch(json(vaultOperations));
+    const page = await createHorizonClient({ network: TESTNET, fetch }).getActivityPage(VAULT, {
+      limit: records.length + 1,
+      cursor: "24892307597709313",
+    });
+    expect(fetch.mock.calls[0]?.[0]).toBe(
+      `https://horizon-testnet.stellar.org/accounts/${VAULT}/operations?order=desc&limit=${records.length + 1}&cursor=24892307597709313`,
+    );
+    expect(vaultOperations._links.next).toBeDefined();
+    expect(page.cursor).toBeUndefined();
+  });
+
+  it("returns an empty page for an account that does not exist", async () => {
+    const fetch = mockFetch(json({ status: 404 }, 404));
+    expect(await createHorizonClient({ network: TESTNET, fetch }).getActivityPage(VAULT)).toEqual({
+      items: [],
+    });
+  });
+});
+
 describe("getTransaction", () => {
   const HASH = "a8d2412cda1bcdf00bd64c8f4fc3040e3b77a40e3bb9252f5ff21bac67f21449";
 

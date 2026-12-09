@@ -119,6 +119,12 @@ export interface HorizonClient {
   /** Latest successful operations on an account, newest first, in plain language. `[]` if the account does not exist. */
   getActivity(accountId: string, options?: ActivityOptions): Promise<VaultActivity[]>;
   /**
+   * One page of an account's history, newest first. Pass the returned `cursor`
+   * to get the next (older) page; it is absent on the last page. An empty page
+   * if the account does not exist.
+   */
+  getActivityPage(accountId: string, options?: ActivityPageOptions): Promise<ActivityPage>;
+  /**
    * Submits a signed transaction envelope (base64 XDR) and waits until it is in
    * a ledger. Throws `TransactionSubmitError` with Horizon's result codes if it
    * is rejected. Resubmitting an already applied transaction returns the same
@@ -142,6 +148,17 @@ export interface LedgerTransaction {
 export interface ActivityOptions extends RequestOptions {
   /** How many operations, 1-200. Default 10. */
   limit?: number;
+}
+
+export interface ActivityPageOptions extends ActivityOptions {
+  /** Where the previous page ended (`ActivityPage.cursor`). Omit for the newest page. */
+  cursor?: string;
+}
+
+export interface ActivityPage {
+  items: VaultActivity[];
+  /** Pass as `cursor` for the next, older page. Absent when there is nothing older. */
+  cursor?: string;
 }
 
 const MAX_PAGE_SIZE = 200;
@@ -209,19 +226,31 @@ export function createHorizonClient({
     return accounts.filter((a) => a.id !== signer).map(toVault);
   }
 
-  async function getActivity(accountId: string, options: ActivityOptions = {}) {
+  async function getActivityPage(
+    accountId: string,
+    options: ActivityPageOptions = {},
+  ): Promise<ActivityPage> {
     assertPublicKey(accountId);
     const limit = Math.min(Math.max(options.limit ?? 10, 1), MAX_PAGE_SIZE);
+    const cursor = options.cursor ? `&cursor=${encodeURIComponent(options.cursor)}` : "";
     try {
       const body = await getJson<HorizonPage<HorizonOperation>>(
-        `${base}/accounts/${accountId}/operations?order=desc&limit=${limit}`,
+        `${base}/accounts/${accountId}/operations?order=desc&limit=${limit}${cursor}`,
         options,
       );
-      return body._embedded.records.map((op) => describeOperation(accountId, op));
+      const records = body._embedded.records;
+      const items = records.map((op) => describeOperation(accountId, op));
+      // Horizon always returns a `next` link, even on the last page.
+      const last = records.at(-1);
+      return records.length < limit || !last ? { items } : { items, cursor: last.paging_token };
     } catch (e) {
-      if (e instanceof HorizonError && e.status === 404) return [];
+      if (e instanceof HorizonError && e.status === 404) return { items: [] };
       throw e;
     }
+  }
+
+  async function getActivity(accountId: string, options: ActivityOptions = {}) {
+    return (await getActivityPage(accountId, options)).items;
   }
 
   async function submitTransaction(xdr: string, options?: RequestOptions) {
@@ -262,6 +291,7 @@ export function createHorizonClient({
     findAccountsBySigner,
     discoverVaults,
     getActivity,
+    getActivityPage,
     submitTransaction,
   };
 }

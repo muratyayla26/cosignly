@@ -18,8 +18,14 @@ export interface VaultSummary {
 }
 
 export interface VaultDetail extends VaultSummary {
+  /** The latest few operations; the history screen has the rest. */
   activity: VaultActivity[];
+  /** There is older history than `activity`. */
+  moreActivity: boolean;
 }
+
+/** How many recent operations the vault screen shows. */
+export const RECENT_ACTIVITY = 5;
 
 /** Vaults this signer key can approve for, found on the network by signer (Horizon `?signer=`). */
 export async function loadVaults(signer: string, signal: AbortSignal): Promise<VaultSummary[]> {
@@ -34,12 +40,17 @@ export async function loadVaultDetail(
   accountId: string,
   signal: AbortSignal,
 ): Promise<VaultDetail | null> {
-  const [account, activity] = await Promise.all([
+  const [account, page] = await Promise.all([
     horizon.getAccount(accountId, { signal }),
-    horizon.getActivity(accountId, { signal, limit: 15 }),
+    horizon.getActivityPage(accountId, { signal, limit: RECENT_ACTIVITY }),
   ]);
   if (!account) return null;
-  return { vault: toVault(account), account, activity };
+  return {
+    vault: toVault(account),
+    account,
+    activity: page.items,
+    moreActivity: page.cursor !== undefined,
+  };
 }
 
 const USDC = getUsdc(network.id);
