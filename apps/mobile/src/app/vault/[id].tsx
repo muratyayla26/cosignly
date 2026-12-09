@@ -321,7 +321,14 @@ const styles = StyleSheet.create({
   content: { padding: screenPadding, gap: space.xl, paddingBottom: space.huge },
   loading: { paddingVertical: space.xl },
   section: { gap: space.xs },
-  between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  // Wraps instead of overflowing at large text sizes (Dynamic Type).
+  between: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "center",
+    columnGap: space.md,
+  },
   signerRow: {
     flexDirection: "row",
     alignItems: "center",
