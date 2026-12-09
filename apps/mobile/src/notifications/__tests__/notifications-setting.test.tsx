@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/theme";
 import { NotificationsSetting } from "../NotificationsSetting";
 import { useNotifications, type NotificationsState } from "../NotificationsProvider";
 
+jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("expo-linking", () => ({ openSettings: jest.fn() }));
 jest.mock("../NotificationsProvider", () => ({ useNotifications: jest.fn() }));
 
