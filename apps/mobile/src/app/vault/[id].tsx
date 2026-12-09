@@ -38,7 +38,26 @@ import { useVaultNames } from "@/vaults/names";
 export default function VaultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
-  const load = useCallback((signal: AbortSignal) => loadVaultDetail(id, signal), [id]);
+  const { state: signer } = useSigner();
+  const me = signer.status === "ready" ? signer.publicKey : null;
+  const { session } = useNotifications();
+  // The vault and its latest proposal load together, so the proposal card doesn't pop in
+  // a moment after the rest of the screen.
+  const load = useCallback(
+    async (signal: AbortSignal): Promise<VaultScreenData | null> => {
+      const detail = await loadVaultDetail(id, signal);
+      if (!detail) return null;
+      // The proposal is a nice-to-have here: if it can't be loaded, still show the vault.
+      const proposal = await loadVaultProposal({
+        account: detail.account,
+        me: me ?? "",
+        session,
+        coordinator,
+      }).catch(() => null);
+      return { ...detail, proposal };
+    },
+    [id, me, session],
+  );
   const detail = useRemoteData(load);
   const { names } = useVaultNames();
   // Reload when coming back (e.g. after proposing a payment); the first focus is the initial load.
@@ -93,7 +112,7 @@ export default function VaultScreen() {
               action={{ label: "Try again", icon: RotateCw, onPress: () => void detail.refresh() }}
             />
           ) : null}
-          <VaultBody data={detail.state.data} />
+          <VaultBody data={detail.state.data} me={me} onDismissed={() => void reload()} />
           <Text variant="caption" color="textMuted" align="center">
             Updated {timeAgo(detail.state.updatedAt)}
           </Text>
@@ -103,20 +122,21 @@ export default function VaultScreen() {
   );
 }
 
-function VaultBody({ data }: { data: VaultDetail }) {
-  const { state: signer } = useSigner();
-  const me = signer.status === "ready" ? signer.publicKey : null;
-  const { vault, account, activity } = data;
+type VaultScreenData = VaultDetail & { proposal: VaultProposal | null };
+
+function VaultBody({
+  data,
+  me,
+  onDismissed,
+}: {
+  data: VaultScreenData;
+  me: string | null;
+  onDismissed: () => void;
+}) {
+  const { vault, account, activity, proposal } = data;
   const reserve = xlmReserve(account);
   const equalWeights = vault.signers.every((s) => s.weight === vault.signers[0]?.weight);
   const isSigner = vault.signers.some((s) => s.key === me);
-  const { session } = useNotifications();
-  const loadLatest = useCallback(
-    () => loadVaultProposal({ account, me: me ?? "", session, coordinator }),
-    [account, me, session],
-  );
-  const latest = useRemoteData(loadLatest);
-  const proposal = latest.state.kind === "ready" ? latest.state.data : null;
   // One open proposal per vault (v1): no new one until it closes.
   const open = proposal !== null && isOpenPhase(proposal.phase);
 
@@ -128,9 +148,7 @@ function VaultBody({ data }: { data: VaultDetail }) {
           me={me}
           canPropose={isSigner}
           vaultId={vault.accountId}
-          onDismiss={() =>
-            void dismissProposal(vault.accountId, proposal.hash).then(() => latest.reload())
-          }
+          onDismiss={() => void dismissProposal(vault.accountId, proposal.hash).then(onDismissed)}
         />
       ) : null}
       {isSigner && !open ? (

@@ -16,4 +16,9 @@ describe("useStackScreenOptions", () => {
     expect((await optionsFor("dark")).result.current.statusBarStyle).toBe("light");
     expect((await optionsFor("light")).result.current.statusBarStyle).toBe("dark");
   });
+
+  it("gives the native header the app theme, not the navigation default", async () => {
+    expect((await optionsFor("dark")).result.current.headerUserInterfaceStyle).toBe("dark");
+    expect((await optionsFor("light")).result.current.headerUserInterfaceStyle).toBe("light");
+  });
 });
