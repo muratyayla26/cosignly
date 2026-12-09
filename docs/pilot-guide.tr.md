@@ -44,7 +44,7 @@ Vaktiniz varsa şunları da deneyin:
 
 ## 5. Geri bildirim (herkes)
 
-Bitirince size gönderilen **geri bildirim formunu** doldurun (yaklaşık 5 dakika). Takıldığınız, anlamadığınız ya da hoşunuza giden her şey işimize yarar. Bir hata görürseniz mümkünse ekran görüntüsü alın.
+Bitirince **geri bildirim formunu** doldurun (yaklaşık 5 dakika): https://forms.gle/dg7HZYyLDvQChZMy9 Takıldığınız, anlamadığınız ya da hoşunuza giden her şey işimize yarar. Bir hata görürseniz mümkünse ekran görüntüsü alın.
 
 ## Bilmeniz gerekenler
 
