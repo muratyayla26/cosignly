@@ -71,7 +71,7 @@ Funds leave a vault only through payments that enough signers approved.
 
 1. Open the vault and tap **Propose payment**.
 2. Choose **XLM** or **USDC**, enter the **Recipient** address and the amount, and optionally a **Note**.
-3. Tap **Review**. Cosignly checks the recipient on the network, for example that their account can receive USDC.
+3. Tap **Review**. Cosignly checks the recipient on the network: the recipient must be an existing Stellar account (a signer key that has never received funds isn't one yet), and for USDC, their account must accept USDC.
 4. Tap **Sign and propose** and confirm with Face ID or your fingerprint.
 
 Your signature counts as the first approval. The other signers get a notification. A proposal expires after 7 days if not enough signers approve it.

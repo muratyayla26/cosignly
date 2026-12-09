@@ -73,7 +73,7 @@ Kasadan para yalnızca yeterli sayıda imzacının onayladığı ödemelerle ç�
 
 1. Kasayı açıp **Propose payment**'a dokunun.
 2. **XLM** ya da **USDC**'yi seçin, alıcı adresini (**Recipient**) ve tutarı girin. İsterseniz bir not (**Note**) ekleyin.
-3. **Review**'a dokunun. Cosignly alıcıyı ağ üzerinde kontrol eder; örneğin hesabının USDC alıp alamayacağına bakar.
+3. **Review**'a dokunun. Cosignly alıcıyı ağ üzerinde kontrol eder: alıcı, ağda var olan bir Stellar hesabı olmalıdır (hiç para almamış bir imzacı anahtarı henüz hesap sayılmaz). USDC için alıcının hesabı USDC kabul ediyor olmalıdır.
 4. **Sign and propose**'a dokunup Face ID ya da parmak izinizle onaylayın.
 
 Sizin imzanız ilk onay sayılır. Diğer imzacılara bildirim gider. Yeterli onay toplanmazsa öneri 7 gün sonra geçersiz olur.
