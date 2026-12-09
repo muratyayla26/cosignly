@@ -18,7 +18,13 @@ import {
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { ArrowRight, ClipboardPaste, ExternalLink, Fingerprint } from "lucide-react-native";
+import {
+  ArrowRight,
+  ClipboardPaste,
+  ExternalLink,
+  Fingerprint,
+  RotateCw,
+} from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
@@ -50,7 +56,8 @@ import { useVaultNames, vaultTitle } from "@/vaults/names";
 
 type Phase =
   | { kind: "loading" }
-  | { kind: "unavailable"; message: string }
+  /** `retry`: a network error, worth trying again (not a missing vault or key). */
+  | { kind: "unavailable"; message: string; retry?: boolean }
   | { kind: "blocked"; open: VaultProposal }
   | { kind: "form" }
   | { kind: "confirm"; summary: DecodedTransaction }
@@ -115,10 +122,8 @@ export default function ProposePaymentScreen() {
 
   // Load once on open. A session that appears later doesn't reload the form;
   // the one-open-proposal check runs again right before signing anyway.
-  const started = useRef(false);
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
+  const start = useCallback(() => {
+    setPhase({ kind: "loading" });
     Promise.all([loadVault(), from ? loadDraftFrom(from, session) : Promise.resolve(null)])
       .then(([result, previous]) => {
         if ("phase" in result) {
@@ -135,10 +140,17 @@ export default function ProposePaymentScreen() {
       .catch(() => {
         setPhase({
           kind: "unavailable",
-          message: "Couldn't reach Stellar. Go back and try again.",
+          message: "Couldn't reach Stellar. Check your connection and try again.",
+          retry: true,
         });
       });
   }, [loadVault, from, session]);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    start();
+  }, [start]);
 
   const update = (patch: Partial<PaymentDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -269,7 +281,14 @@ export default function ProposePaymentScreen() {
 
         {phase.kind === "loading" ? <ActivityIndicator color={colors.primary} /> : null}
         {phase.kind === "unavailable" ? (
-          <Banner tone="warning" title="Can't propose from this vault" message={phase.message} />
+          <Banner
+            tone="warning"
+            title="Can't propose from this vault"
+            message={phase.message}
+            {...(phase.retry
+              ? { action: { label: "Try again", icon: RotateCw, onPress: start } }
+              : {})}
+          />
         ) : null}
 
         {phase.kind === "blocked" ? (

@@ -24,6 +24,7 @@ import {
   CircleCheck,
   ExternalLink,
   Fingerprint,
+  RotateCw,
   Send,
   Share2,
 } from "lucide-react-native";
@@ -90,7 +91,8 @@ export default function ProposalScreen() {
         <Banner
           tone="warning"
           title="Couldn't load this payment"
-          message="Pull down to try again."
+          message="Check your connection and try again."
+          action={{ label: "Try again", icon: RotateCw, onPress: () => void data.refresh() }}
         />
       ) : null}
       {ready === null ? (
@@ -201,7 +203,7 @@ function ProposalBody({
       );
       const after = await coordinator.addSignature({ network: network.id, signedXdr });
       if (!after.signedBy.includes(me)) {
-        setMessage("Your approval wasn't accepted. Pull down to refresh and try again.");
+        setMessage("Your approval wasn't accepted. Try again in a moment.");
       } else if (session) {
         adoptSession(session);
         // Tell the API right away, so "Payment sent" reaches everyone within seconds.
