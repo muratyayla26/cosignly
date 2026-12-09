@@ -15,7 +15,7 @@ A team's shared Stellar account (a *vault*) can require, for example, 2 of 3 sig
 2. Jordan gets a push notification, sees the payment in plain language ("Team Vault → Alex, 500 USDC, 1 of 2 approvals") and approves with Face ID or fingerprint.
 3. When the threshold is reached, the payment is submitted to the network automatically and everyone is notified.
 
-> **Status:** in active development (Sprint 1, Stellar testnet only). Not ready for real funds.
+> **Status:** Sprint 1 complete on Stellar **testnet**: create a vault, propose XLM/USDC payments, approve with biometrics, automatic submission and push notifications on iOS and Android. Testnet only; not for real funds.
 
 ## Why
 
@@ -33,13 +33,32 @@ Today, multisig on Stellar usually means passing transaction links around in cha
 - Signatures are collected through [Refractor](https://refractor.space), the ecosystem's signature aggregator. If Cosignly ever disappears, vaults remain fully usable with Refractor, Stellar Lab or any other Stellar tool.
 - A small backend (Cloudflare Workers + D1) keeps a per-vault index of pending proposals and sends push notifications. It stores metadata only.
 
+```mermaid
+flowchart LR
+    App["Cosignly app<br/>iOS / Android (Expo)<br/>signer key behind biometrics"]
+    Horizon["Stellar Horizon<br/>accounts, signers, balances, history"]
+    Refractor["Refractor<br/>collects signatures,<br/>submits at threshold"]
+    API["Cosignly API<br/>Cloudflare Worker + D1 + Cron<br/>sign-in, push tokens, proposal index"]
+    Push["Expo Push → APNs / FCM"]
+    App --> Horizon
+    App --> Refractor
+    App --> API
+    API --> Horizon
+    API --> Refractor
+    API --> Push --> App
 ```
-Cosignly app (iOS / Android, Expo)
- ├─ Horizon            accounts, signers, thresholds, balances, history
- ├─ Refractor          upload proposals, merge signatures, submit at threshold
- └─ Cosignly API       signer auth, push tokens, proposal index, push delivery
-    (Cloudflare Worker + D1 + Cron)
-```
+
+Data flows, what is stored where and the security model are in [`docs/architecture.md`](docs/architecture.md).
+
+## Documentation
+
+| Document | For |
+|---|---|
+| [User guide (EN)](docs/user-guide.en.md) · [Kullanıcı rehberi (TR)](docs/user-guide.tr.md) | People using the app |
+| [Architecture](docs/architecture.md) | Data flows, storage and security model |
+| [Decisions](docs/decisions/) | Architecture decision records and pinned versions |
+| [Design](docs/design.md) | Design language: colors, type, components |
+| [Plan](docs/plan.md) · [Evidence](docs/evidence.md) | Sprint 1 plan and delivery evidence |
 
 ## Repository layout
 
@@ -60,7 +79,11 @@ pnpm install
 pnpm check        # format check, lint, typecheck, test — the same as CI
 ```
 
-App and API setup instructions will be added as those packages land (see [`docs/plan.md`](docs/plan.md)).
+- **App:** [`apps/mobile/README.md`](apps/mobile/README.md): run a development build on an iPhone or Android phone. Release builds use EAS (`apps/mobile/eas.json`).
+- **API:** [`apps/api/README.md`](apps/api/README.md): endpoints, local development with Wrangler, deployment.
+- **Shared core:** `pnpm --filter @cosignly/shared test`. Live testnet checks: `pnpm --filter @cosignly/shared test:live` with the flags described in the tests.
+
+The app talks to Stellar testnet and to the deployed API (`https://cosignly-api.murat-yayla-26.workers.dev`) by default; set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to use a local API.
 
 ## Funding
 
