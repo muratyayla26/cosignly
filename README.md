@@ -17,6 +17,13 @@ A team's shared Stellar account (a *vault*) can require, for example, 2 of 3 sig
 
 > **Status:** Sprint 1 complete on Stellar **testnet**: create a vault, propose XLM/USDC payments, approve with biometrics, automatic submission and push notifications on iOS and Android. Testnet only; not for real funds.
 
+## Try it
+
+- **iPhone:** [join the TestFlight beta](https://testflight.apple.com/join/H5MTdC8E) (install Apple's TestFlight app first).
+- **Android:** [download the APK](https://expo.dev/accounts/muratyayla26/projects/cosignly/builds/553d06e3-02f4-4922-b979-0e6c5edf5435) from Expo and install it.
+
+Then follow the [user guide](docs/user-guide.en.md) ([Türkçe](docs/user-guide.tr.md)). Everything runs on the Stellar test network; test funds have no value.
+
 ## Why
 
 Today, multisig on Stellar usually means passing transaction links around in chat and asking people to sign raw XDR they cannot read. Cosignly adds what is missing:

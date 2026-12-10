@@ -24,8 +24,8 @@ Türkçe: [Kullanıcı rehberi (TR)](user-guide.tr.md)
 
 ## 1. Install
 
-- **iPhone:** install Apple's **TestFlight** app, then open the Cosignly invitation link you received and tap **Install**.
-- **Android:** open the Cosignly download link on your phone and install the APK. Android may ask you to allow installs from your browser the first time.
+- **iPhone:** install Apple's **TestFlight** app, then open the [TestFlight invitation](https://testflight.apple.com/join/H5MTdC8E) on your phone and tap **Accept** and **Install**.
+- **Android:** open the [Android download page](https://expo.dev/accounts/muratyayla26/projects/cosignly/builds/553d06e3-02f4-4922-b979-0e6c5edf5435) on your phone, tap **Install** and install the APK. Android may ask you to allow installs from your browser the first time.
 
 Your phone needs Face ID, Touch ID or a fingerprint set up. Cosignly uses it to protect your key.
 

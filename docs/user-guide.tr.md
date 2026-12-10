@@ -26,8 +26,8 @@ English: [User guide (EN)](user-guide.en.md)
 
 ## 1. Kurulum
 
-- **iPhone:** Apple'ın **TestFlight** uygulamasını kurun, ardından size gönderilen Cosignly davet linkini açıp **Install**'a dokunun.
-- **Android:** Cosignly indirme linkini telefonunuzda açın ve APK'yı kurun. Android ilk seferde tarayıcınızdan uygulama kurulmasına izin vermenizi isteyebilir.
+- **iPhone:** Apple'ın **TestFlight** uygulamasını kurun, ardından telefonunuzda [TestFlight davet linkini](https://testflight.apple.com/join/H5MTdC8E) açıp **Accept** ve **Install**'a dokunun.
+- **Android:** telefonunuzda [Android indirme sayfasını](https://expo.dev/accounts/muratyayla26/projects/cosignly/builds/553d06e3-02f4-4922-b979-0e6c5edf5435) açın, **Install**'a dokunup APK'yı kurun. Android ilk seferde tarayıcınızdan uygulama kurulmasına izin vermenizi isteyebilir.
 
 Telefonunuzda Face ID, Touch ID ya da parmak izi tanımlı olmalı. Cosignly anahtarınızı bununla korur.
 

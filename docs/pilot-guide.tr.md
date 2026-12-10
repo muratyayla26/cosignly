@@ -10,8 +10,8 @@ Her grupta bir **kasa sahibi** ve birkaç **imzacı** bulunur. Kasa sahibi de im
 
 ## 1. Kurulum (herkes)
 
-- **iPhone:** App Store'dan **TestFlight**'ı kurun, size gönderilen davet linkini açıp **Install**'a dokunun.
-- **Android:** size gönderilen linkten APK'yı indirip kurun. Telefon izin isterse tarayıcınızdan kuruluma izin verin.
+- **iPhone:** App Store'dan **TestFlight**'ı kurun, sonra telefonunuzda [TestFlight davet linkini](https://testflight.apple.com/join/H5MTdC8E) açıp **Accept** ve **Install**'a dokunun.
+- **Android:** telefonunuzda [Android indirme sayfasını](https://expo.dev/accounts/muratyayla26/projects/cosignly/builds/553d06e3-02f4-4922-b979-0e6c5edf5435) açın, **Install**'a dokunup APK'yı indirin ve kurun. Telefon izin isterse tarayıcınızdan kuruluma izin verin.
 - Telefonunuzda Face ID ya da parmak izi tanımlı olmalı.
 
 ## 2. Anahtar ve adres (herkes)
