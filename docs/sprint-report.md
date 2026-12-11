@@ -48,9 +48,8 @@ Everything for the testnet pilot is ready: public TestFlight link and Android AP
 
 ## Technical change (same user flow)
 
-Proposal status tracking is built into the Cosignly API instead of relying on Refractor's callback. Refractor still collects the signatures and submits the payment, but its callback marks a fully approved payment as failed if the receiving server doesn't answer in time. Tracking proposals in our own API removes that risk: it checks every open proposal right after each approval and once a minute, and sends the notifications. For users nothing changes; payments show as sent within seconds ([ADR 0006](decisions/0006-no-refractor-callback-url.md)).
+Proposal status tracking runs in the Cosignly API instead of Refractor's callback, which can mark an approved payment as failed if the server doesn't answer in time. The API checks open proposals after each approval and every minute; for users nothing changes ([ADR 0006](decisions/0006-no-refractor-callback-url.md)).
 
 ## Next
 
-- Sprint 2, per the approved roadmap: smart-account vaults (OpenZeppelin smart accounts, same signer keys, sponsored fees). Signature collection already sits behind one interface, so a second coordinator can be added next to Refractor.
-- Changing the signers and thresholds of an existing vault from the app ([backlog](backlog.md)). Until then, signers can do it with Stellar Laboratory or another multisig wallet.
+Sprint 2, per the approved roadmap: smart-account vaults (OpenZeppelin smart accounts, same signer keys, sponsored fees). Signature collection already sits behind one interface, ready for a second coordinator. Changing the signers and thresholds of an existing vault from the app is planned as well.
