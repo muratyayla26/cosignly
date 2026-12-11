@@ -44,16 +44,13 @@ The demo videos show exactly this on the release builds (iPhone 16 and Galaxy A5
 
 ## Pilot
 
-Everything for the testnet pilot is ready: public TestFlight link and Android APK, a Turkish [pilot guide](pilot-guide.tr.md) and a feedback form. Participants are invited after the Sprint 1 review with the Chapter Lead; their feedback will be summarized in [`feedback.md`](feedback.md).
+Everything for the testnet pilot is ready: public TestFlight link and Android APK, a Turkish [pilot guide](pilot-guide.tr.md) and a feedback form.
 
-## Changes from the plan
+## Technical change (same user flow)
 
-- The app doesn't register a Refractor callback URL: a callback that doesn't answer in time makes Refractor drop a fully approved payment. The API checks open proposals every minute and right after each approval instead; payments still show as sent within seconds ([ADR 0006](decisions/0006-no-refractor-callback-url.md)).
-
-## Open items
-
-- Changing the signers and thresholds of an existing vault from the app is planned for a later sprint ([backlog](backlog.md)); until then signers can use Stellar Laboratory or another multisig wallet.
+Proposal status tracking is built into the Cosignly API instead of relying on Refractor's callback. Refractor still collects the signatures and submits the payment, but its callback marks a fully approved payment as failed if the receiving server doesn't answer in time. Tracking proposals in our own API removes that risk: it checks every open proposal right after each approval and once a minute, and sends the notifications. For users nothing changes; payments show as sent within seconds ([ADR 0006](decisions/0006-no-refractor-callback-url.md)).
 
 ## Next
 
-Per the approved roadmap: Sprint 2 adds smart-account vaults (OpenZeppelin smart accounts, same signer keys, sponsored fees). The app already keeps signature collection behind one interface, so a second coordinator can be added next to Refractor.
+- Sprint 2, per the approved roadmap: smart-account vaults (OpenZeppelin smart accounts, same signer keys, sponsored fees). Signature collection already sits behind one interface, so a second coordinator can be added next to Refractor.
+- Changing the signers and thresholds of an existing vault from the app ([backlog](backlog.md)). Until then, signers can do it with Stellar Laboratory or another multisig wallet.
