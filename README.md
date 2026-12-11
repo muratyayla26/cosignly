@@ -22,6 +22,8 @@ A team's shared Stellar account (a *vault*) can require, for example, 2 of 3 sig
 - **iPhone:** [join the TestFlight beta](https://testflight.apple.com/join/H5MTdC8E) (install Apple's TestFlight app first).
 - **Android:** [download the APK](https://expo.dev/accounts/muratyayla26/projects/cosignly/builds/553d06e3-02f4-4922-b979-0e6c5edf5435) from Expo and install it.
 
+Or watch the five short [demo videos](https://github.com/muratyayla26/cosignly/releases/tag/sprint-1-demo) first.
+
 Then follow the [user guide](docs/user-guide.en.md) ([Türkçe](docs/user-guide.tr.md)). Everything runs on the Stellar test network; test funds have no value.
 
 ## Why
@@ -66,6 +68,7 @@ Data flows, what is stored where and the security model are in [`docs/architectu
 | [Decisions](docs/decisions/) | Architecture decision records and pinned versions |
 | [Design](docs/design.md) | Design language: colors, type, components |
 | [Plan](docs/plan.md) · [Evidence](docs/evidence.md) | Sprint 1 plan and delivery evidence |
+| [Demo videos](https://github.com/muratyayla26/cosignly/releases/tag/sprint-1-demo) · [Scripts](docs/demo-scripts.md) | Sprint 1 demo on testnet |
 
 ## Repository layout
 
