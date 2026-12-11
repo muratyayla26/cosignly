@@ -2,6 +2,8 @@
 
 Testnet pilot of Cosignly Sprint 1 (W4.3), run with the TestFlight and Android APK builds. Participants followed the [pilot guide](pilot-guide.tr.md) and answered a short [Google Forms questionnaire](https://forms.gle/dg7HZYyLDvQChZMy9). Feedback is summarized here without names.
 
+**Status:** ready. Builds, guide and form are in place; participants are invited after the Sprint 1 review with the Chapter Lead, and this page is filled in as feedback arrives.
+
 ## Pilot setup
 
 | | |
