@@ -1,6 +1,6 @@
 # Cosignly — Week 4 update
 
-**Sprint:** Instawards Sprint 1 · **Week:** 4 of 4 · **Dates:** 2026-12-06 → 2026-12-12
+**Sprint:** Sprint 1 · **Week:** 4 of 4 · **Dates:** 2026-12-06 → 2026-12-12
 **Milestone:** https://github.com/muratyayla26/cosignly/milestone/4 · **Tag:** [`v0.1.0`](https://github.com/muratyayla26/cosignly/releases/tag/v0.1.0)
 
 ## Shipped this week
@@ -18,10 +18,10 @@
 - Full list: [`docs/evidence.md`](../evidence.md)
 
 ## Plan vs. actual
-On track. All Week 4 tasks shipped. The pilot kit is ready; participants are invited after the Sprint 1 review with the Chapter Lead.
+On track. All Week 4 tasks shipped. The pilot kit is ready; participants are invited after the Sprint 1 review.
 
 ## Next
-- Sprint 1 review with the Chapter Lead, then the testnet pilot
+- Sprint 1 review, then the testnet pilot
 - Sprint 2 (approved roadmap): smart-account vaults
 
 ## Risks or help needed

@@ -1,6 +1,6 @@
 # Cosignly — Week 2 update
 
-**Sprint:** Instawards Sprint 1 · **Week:** 2 of 4 · **Dates:** 2026-11-22 → 2026-11-28
+**Sprint:** Sprint 1 · **Week:** 2 of 4 · **Dates:** 2026-11-22 → 2026-11-28
 **Milestone:** https://github.com/muratyayla26/cosignly/milestone/2 · **Tag:** [`week-2`](https://github.com/muratyayla26/cosignly/releases/tag/week-2)
 
 ## Shipped this week
@@ -13,7 +13,7 @@
 Tested on an iPhone 16 (iOS 26) and a Galaxy A54 (Android 16), with a third signer from the Stellar CLI.
 
 ## Evidence
-- Screenshots: payment form (iPhone), approval screen at 1 of 2 (Android), Sent (iPhone) — in the report sent to the Chapter Lead
+- Screenshots: payment form (iPhone), approval screen at 1 of 2 (Android), Sent (iPhone) — in the weekly report
 - stellar.expert (testnet), vault created from the app (2-of-3): https://stellar.expert/explorer/testnet/account/GCTABDKBN34FA5WTRB5IMUUW3YNQHFT6KXESTA2PPQJRU5WIC2V2ESZ2
 - stellar.expert (testnet), payment proposed on the iPhone, approved on Android, sent automatically: https://stellar.expert/explorer/testnet/tx/42ec796b958e17070b984dc42a08666c921deab179e31651ffc052709232765f
 - Refractor, the same payment with both signatures: https://refractor.space/tx/42ec796b958e17070b984dc42a08666c921deab179e31651ffc052709232765f

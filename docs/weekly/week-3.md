@@ -1,6 +1,6 @@
 # Cosignly — Week 3 update
 
-**Sprint:** Instawards Sprint 1 · **Week:** 3 of 4 · **Dates:** 2026-11-29 → 2026-12-05
+**Sprint:** Sprint 1 · **Week:** 3 of 4 · **Dates:** 2026-11-29 → 2026-12-05
 **Milestone:** https://github.com/muratyayla26/cosignly/milestone/3 · **Tag:** [`week-3`](https://github.com/muratyayla26/cosignly/releases/tag/week-3)
 
 ## Shipped this week
@@ -26,7 +26,7 @@ Done once from each phone.
 - stellar.expert (testnet), outdated proposal handled:
   - The competing payment that made it outdated: https://stellar.expert/explorer/testnet/tx/31ff81d1a2b54c6d707af52a78738e8f55e19aaacf160b5e463a368f20ee491c
   - The same payment proposed again and sent: https://stellar.expert/explorer/testnet/tx/391f5e22759ca9ddda83300d345f5b7b891406ae4acc542e8b2663be3362c9b2
-- Screenshots / recording: notification on the lock screen → review screen → "Payment sent" on both phones — in the report sent to the Chapter Lead
+- Screenshots / recording: notification on the lock screen → review screen → "Payment sent" on both phones — in the weekly report
 - Full list: [`docs/evidence.md`](../evidence.md)
 
 ## Plan vs. actual

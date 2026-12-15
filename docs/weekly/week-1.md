@@ -1,6 +1,6 @@
 # Cosignly — Week 1 update
 
-**Sprint:** Instawards Sprint 1 · **Week:** 1 of 4 · **Dates:** 2026-11-17 → 2026-11-19
+**Sprint:** Sprint 1 · **Week:** 1 of 4 · **Dates:** 2026-11-17 → 2026-11-19
 **Milestone:** https://github.com/muratyayla26/cosignly/milestone/1 · **Tag:** [`week-1`](https://github.com/muratyayla26/cosignly/releases/tag/week-1)
 
 ## Shipped this week

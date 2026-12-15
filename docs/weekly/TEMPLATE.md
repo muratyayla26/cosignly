@@ -1,6 +1,6 @@
 # Cosignly — Week N update
 
-**Sprint:** Instawards Sprint 1 · **Week:** N of 4 · **Dates:** YYYY-MM-DD → YYYY-MM-DD
+**Sprint:** Sprint 1 · **Week:** N of 4 · **Dates:** YYYY-MM-DD → YYYY-MM-DD
 **Milestone:** https://github.com/muratyayla26/cosignly/milestone/N
 
 ## Shipped this week

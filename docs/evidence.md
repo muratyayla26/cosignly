@@ -1,8 +1,8 @@
 # Evidence
 
-Proof for each Instawards SOW deliverable. Every row should be verifiable by clicking the link — no local setup needed.
+Proof for each Sprint 1 SOW deliverable. Every row should be verifiable by clicking the link — no local setup needed.
 
-The kind of evidence depends on the week's work: pull requests, transaction and account links, Refractor links, screenshots, and a screen recording only when a week's work calls for one. Weekly reports sent to the Chapter Lead link the repo, pull requests, screenshots and on-chain transactions.
+The kind of evidence depends on the week's work: pull requests, transaction and account links, Refractor links, screenshots, and a screen recording only when a week's work calls for one. Weekly reports link the repo, pull requests, screenshots and on-chain transactions.
 
 | Date | Task | What it proves | Link |
 |---|---|---|---|
