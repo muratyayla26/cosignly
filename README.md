@@ -95,10 +95,6 @@ pnpm check        # format check, lint, typecheck, test — the same as CI
 
 The app talks to Stellar testnet and to the deployed API (`https://cosignly-api.murat-yayla-26.workers.dev`) by default; set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to use a local API.
 
-## Funding
-
-Cosignly Sprint 1 is supported by the Stellar Development Foundation's Instawards program through the Stellar Türkiye Ambassador Chapter.
-
 ## Contributing
 
 This project is not accepting external contributions at this time. See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security issue, see [SECURITY.md](SECURITY.md).

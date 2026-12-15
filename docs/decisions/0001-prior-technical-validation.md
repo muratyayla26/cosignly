@@ -1,11 +1,11 @@
 # 0001 — Prior technical validation
 
 - **Status:** Accepted
-- **Date:** before Sprint 1 (Instawards proposal phase)
+- **Date:** before Sprint 1 (proposal phase)
 
 ## Context
 
-Before submitting the Instawards proposal, the riskiest parts of Cosignly were validated with an end-to-end prototype on Stellar testnet, using real devices (iPhone 16, Samsung Galaxy A54). The prototype code is not part of this repository; this record keeps what was learned.
+Before submitting the Sprint 1 proposal, the riskiest parts of Cosignly were validated with an end-to-end prototype on Stellar testnet, using real devices (iPhone 16, Samsung Galaxy A54). The prototype code is not part of this repository; this record keeps what was learned.
 
 ## Results
 

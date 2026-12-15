@@ -1,6 +1,6 @@
 # Cosignly — Sprint 1 report
 
-**Program:** SDF Instawards, Stellar Türkiye Ambassador Chapter · **Sprint:** 1 (30 days, 4 weeks) · **Started:** 2026-11-17 · **Report date:** 2026-12-12 · **Network:** Stellar testnet
+**Sprint:** 1 (30 days, 4 weeks) · **Started:** 2026-11-17 · **Report date:** 2026-12-12 · **Network:** Stellar testnet
 
 Cosignly is a mobile approval app (iOS + Android) for teams that protect shared funds with Stellar's built-in multisig. A payment leaves a shared vault only when enough signers approve it on their phones. Cosignly never holds keys or funds: a vault is a normal Stellar account.
 

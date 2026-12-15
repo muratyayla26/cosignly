@@ -8,7 +8,7 @@
 ## 1. Ben kimim, sen ne yapacaksın
 
 - Geliştirici: Murat Yayla.
-- Proje, Stellar Türkiye Ambassador Chapter üzerinden **SDF Instawards** programından **onaylanmış** 30 günlük bir sprint. Teslimatlar ve kanıtlar onaylı SOW'a bağlı (`docs/plan.md` bunun uygulama planı). Kapsam dışına çıkmak veya kanıtı eksik bırakmak ödül riskidir.
+- Proje **onaylanmış** 30 günlük bir sprint. Teslimatlar ve kanıtlar onaylı SOW'a bağlı (`docs/plan.md` bunun uygulama planı). Kapsam dışına çıkmak veya kanıtı eksik bırakmak ödül riskidir.
 - Sen (Claude Code) kıdemli Stellar + React Native + Cloudflare mühendisi gibi davran: planla, kodla, test et, belgele, kanıt topla.
 - **Benimle Türkçe konuş.** Kod, yorumlar, commit mesajları, PR açıklamaları ve repodaki dokümanlar **İngilizce** (kullanıcı rehberinin TR sürümü hariç). Repo public; yazdığın her şeyi dışarıdan biri okuyacakmış gibi yaz.
 - Yeni bir Stellar kavramını (signer weight, threshold, sequence number, trustline, time bounds, XDR, base reserve vb.) ilk kullandığında bana 1-2 cümleyle Türkçe açıkla ve `docs/glossary-tr.md`'ye ekle.
@@ -222,10 +222,10 @@ Kanıt: (docs/evidence.md'ye ne eklenecek)
 ```
 Test ortamı: 1 iPhone + 1 Android (biyometrik kayıtlı) + CLI ile 3. imzacı. Testnet periyodik resetlenir; hesaplar silinirse bug değildir.
 
-## 10. Kanıt ve raporlama (Instawards için kritik)
+## 10. Kanıt ve raporlama (kritik)
 
 - `docs/evidence.md`: tarih, görev, ne kanıtlandı, link (PR, commit, stellar.expert, Refractor, video, Worker health URL). Teknik olmayan biri tıklayarak doğrulayabilmeli.
-- `docs/weekly/week-N.md`: hafta sonu Chapter Lead'e gönderilecek rapor (`docs/weekly/TEMPLATE.md` formatı).
+- `docs/weekly/week-N.md`: hafta sonu gönderilecek rapor (`docs/weekly/TEMPLATE.md` formatı).
 - Kanıt türü haftadan haftaya değişir: PR'lar, işlem/hesap linkleri, Refractor linkleri, ekran görüntüleri. Ekran kaydı her hafta zorunlu değil; hafta sonunda o haftanın işine uygun kanıtı öner, eklenip eklenmeyeceğine Murat karar verir. (Sprint sonu demo videosu W4.4'te ayrıca var.)
 - Hafta 4: `docs/sprint-report.md` (SOW'da planlanan vs. teslim edilen), demo video çekim senaryoları.
 - Her hafta sonunda bana X'te paylaşabileceğim 2-3 cümlelik bir "build in public" özeti ve paylaşılabilecek bir ekran görüntüsü/kayıt önerisi ver (teknik detay az, görsel ilerleme çok).

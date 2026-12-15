@@ -1,6 +1,6 @@
-# Cosignly — Sprint 1 Plan (Instawards, 30 days)
+# Cosignly — Sprint 1 Plan (30 days)
 
-This is the execution plan for the approved Instawards Statement of Work (SOW).
+This is the execution plan for the approved Statement of Work (SOW).
 Each task below is one GitHub issue, one branch and one pull request. Each week is a GitHub milestone and ends with a tag on `main`.
 
 **Sprint objective (from the SOW):** By day 30, a team can create a 2-of-3 shared Stellar testnet account from the app; any member can propose an XLM or USDC payment; the other members get a push notification, review it in plain language and approve it with Face ID or fingerprint; and the payment is submitted automatically once the threshold is reached, on both iOS and Android.
@@ -65,7 +65,7 @@ Each task below is one GitHub issue, one branch and one pull request. Each week 
 
 ## Week 4 — Hardening, pilot & release
 **Milestone:** `Week 4` · **Tag:** `v0.1.0`
-**Expected output (SOW):** Pilot feedback summary; installable builds; user guide; demo video; sprint report delivered to the Chapter Lead.
+**Expected output (SOW):** Pilot feedback summary; installable builds; user guide; demo video; sprint report delivered.
 
 | ID | Task | Done when |
 |---|---|---|
@@ -75,7 +75,7 @@ Each task below is one GitHub issue, one branch and one pull request. Each week 
 | W4.4 | **Docs** — final README (what, why, architecture diagram, setup), `docs/user-guide.en.md` + `docs/user-guide.tr.md`, `docs/architecture.md` (data flow, security model), demo video scripts (≤2 min setup, ≤3 min propose → approve) | Docs reviewed; videos recorded |
 | W4.5 | **Sprint report** — `docs/sprint-report.md` (planned vs. shipped per SOW deliverable, open items, Sprint 2 proposal), evidence checklist complete | Every SOW evidence item has a working link |
 
-**Week 4 checkpoint:** SOW evidence checklist complete; tag `v0.1.0`; report sent to the Chapter Lead.
+**Week 4 checkpoint:** SOW evidence checklist complete; tag `v0.1.0`; sprint report sent.
 
 ---
 
