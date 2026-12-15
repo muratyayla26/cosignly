@@ -1,6 +1,6 @@
 # Pilot feedback
 
-Testnet pilot of Cosignly Sprint 1 (W4.3), run with the TestFlight and Android APK builds. Participants followed the [pilot guide](pilot-guide.tr.md) and answered a short [Google Forms questionnaire](https://forms.gle/dg7HZYyLDvQChZMy9). Feedback is summarized here without names.
+Testnet pilot of Cosignly Sprint 1 (W4.3), run with the TestFlight and Android APK builds. Participants followed the pilot guide ([Turkish](pilot-guide.tr.md) · [English](pilot-guide.en.md)) and answered a short Google Forms questionnaire ([Turkish](https://forms.gle/dg7HZYyLDvQChZMy9) · [English](https://forms.gle/vCiWzL69MxcGx4168)); both forms feed one spreadsheet. Feedback is summarized here without names.
 
 **Status:** ready. Builds, guide and form are in place; participants are invited after the Sprint 1 review with the Chapter Lead, and this page is filled in as feedback arrives.
 
@@ -41,4 +41,4 @@ Ordered by impact. **Fixed** links the pull request; **Backlog** links the line 
 
 ## Quotes
 
-> _Short, anonymous quotes from the form (translated from Turkish)._
+> _Short, anonymous quotes from the form (Turkish answers translated)._
