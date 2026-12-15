@@ -44,7 +44,7 @@ The demo videos show exactly this on the release builds (iPhone 16 and Galaxy A5
 
 ## Pilot
 
-Everything for the testnet pilot is ready: public TestFlight link and Android APK, a Turkish [pilot guide](pilot-guide.tr.md) and a feedback form.
+Everything for the testnet pilot is ready: public TestFlight link and Android APK, a pilot guide in [Turkish](pilot-guide.tr.md) and [English](pilot-guide.en.md), and a feedback form in both languages.
 
 ## Technical change (same user flow)
 
