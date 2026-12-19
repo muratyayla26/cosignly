@@ -2,7 +2,7 @@
 
 Thanks for trying Cosignly. In this pilot, a small group sets up a shared vault on the Stellar **test network** and approves payments together. Test network money has no value; no real money is used.
 
-**Total time:** about 20–30 minutes. For a detailed walkthrough, see the [user guide](user-guide.en.md).
+For a detailed walkthrough, see the [user guide](user-guide.en.md).
 
 ## Groups and roles
 
@@ -30,7 +30,7 @@ Other signers: the vault shows up on your home screen within a few seconds. If i
 
 ## 4. Propose and approve a payment
 
-1. **One person** opens the vault and proposes a small XLM payment with **Propose payment** (for example 10 XLM). As the recipient, use this test account set up for the pilot:
+1. **One person** opens the vault and proposes a small XLM payment with **Propose payment** (for example 10 XLM). If you have your own test network address that can receive payments, use it as the recipient; otherwise use this sample account set up for the pilot:
    `GBZID3O6LXY5TYQ55M2AEISWFZYPTPUM4H3IXAOWO5EUC55EPSRYKHCD`
    (Signer addresses can't receive payments because they aren't accounts on the network yet; the app tells you so.)
 2. **The others** tap the notification, review the payment and tap **Approve**.
