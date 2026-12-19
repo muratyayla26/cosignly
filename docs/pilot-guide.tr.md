@@ -2,7 +2,7 @@
 
 Cosignly'yi denediğiniz için teşekkürler. Bu pilotta birkaç kişilik bir grup, Stellar **test ağında** ortak bir kasa kurup ödemeleri birlikte onaylayacak. Test ağındaki paranın değeri yoktur; gerçek para kullanılmaz.
 
-**Toplam süre:** yaklaşık 20–30 dakika. Ayrıntılı anlatım için: [Kullanıcı rehberi](user-guide.tr.md).
+Ayrıntılı anlatım için: [Kullanıcı rehberi](user-guide.tr.md).
 
 ## Gruplar ve roller
 
@@ -30,7 +30,7 @@ Diğer imzacılar: kasa birkaç saniye içinde ana ekranınızda görünür. Gö
 
 ## 4. Ödeme önerin ve onaylayın
 
-1. **Bir kişi** kasayı açıp **Propose payment** ile küçük bir XLM ödemesi (örneğin 10 XLM) önersin. Alıcı olarak pilot için açılmış şu test hesabını kullanın:
+1. **Bir kişi** kasayı açıp **Propose payment** ile küçük bir XLM ödemesi (örneğin 10 XLM) önersin. Alıcı olarak test ağında ödeme alabilen kendi adresiniz varsa onu kullanabilirsiniz; yoksa pilot için açtığımız şu örnek hesabı kullanın:
    `GBZID3O6LXY5TYQ55M2AEISWFZYPTPUM4H3IXAOWO5EUC55EPSRYKHCD`
    (İmzacı adresleri ağda henüz hesap olmadığı için alıcı olamaz; uygulama bunu söyler.)
 2. **Diğerleri** bildirime dokunup ödemeyi incelesin ve **Approve** ile onaylasın.
