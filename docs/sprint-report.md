@@ -44,7 +44,7 @@ The demo videos show exactly this on the release builds (iPhone 16 and Galaxy A5
 
 ## Pilot
 
-Everything for the testnet pilot is ready: public TestFlight link and Android APK, a pilot guide in [Turkish](pilot-guide.tr.md) and [English](pilot-guide.en.md), and a feedback form in both languages.
+Two teams ran the testnet pilot on their own phones: each set up a 2-of-2 vault, proposed a payment and approved it from the second phone, and the payment was sent automatically. All four participants rated key setup, the vault wizard, the approval screen and "would use it for a team account" 5 out of 5, and reported no bugs. Summary: [pilot feedback](feedback.md).
 
 ## Technical change (same user flow)
 
